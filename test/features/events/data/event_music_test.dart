@@ -75,6 +75,33 @@ void main() {
       expect(list.single.entry, isNotNull);
     });
 
+    test('keeps non-Latin and mixed-script titles apart', () {
+      final list = songsToLearn(EventSetlist(id: 1, status: 'draft', songs: [
+        _song(1, custom: '新宝島'),
+        _song(2, custom: '東京 Love'),
+        _song(3, custom: '大阪 Love'),
+        _song(4, custom: 'Café Olé'),
+        _song(5, custom: '新宝島 '),
+      ]));
+      expect(list.map((e) => e.title),
+          ['新宝島', '東京 Love', '大阪 Love', 'Café Olé']);
+    });
+
+    test('distinct non-Latin free-text requests are not merged', () {
+      final music = EventMusic(
+        clientNotes: ClientNotes.fromJson({
+          'requests': [
+            {'title': '東京 Love', 'kind': 'must_play'},
+            {'title': '大阪 Love', 'kind': 'must_play'},
+            {'title': 'Песня', 'kind': 'if_time'},
+          ],
+        }),
+      );
+      expect(music.toLearn.map((e) => e.title),
+          ['大阪 Love', '東京 Love', 'Песня']);
+      expect(music.gigSongCount, 3);
+    });
+
     test('EventMusic.toLearn includes free-text requests', () {
       final music = EventMusic(
         clientNotes: ClientNotes.fromJson({
@@ -85,6 +112,21 @@ void main() {
         }),
       );
       expect(music.toLearn.map((e) => e.title), ['Valerie']);
+    });
+  });
+
+  group('sameSongTitle', () {
+    test('ignores case, apostrophes and punctuation', () {
+      expect(sameSongTitle("Don't Stop Believin'", 'dont stop believin'),
+          isTrue);
+      expect(sameSongTitle('Mr. Brightside', 'mr brightside'), isTrue);
+    });
+
+    test('matches and separates titles in any script', () {
+      expect(sameSongTitle('新宝島', '新宝島'), isTrue);
+      expect(sameSongTitle('東京 Love', '大阪 Love'), isFalse);
+      expect(sameSongTitle('Café', 'cafe'), isFalse);
+      expect(sameSongTitle('', ''), isFalse);
     });
   });
 

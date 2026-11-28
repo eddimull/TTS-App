@@ -1,6 +1,6 @@
 import '../../setlist/data/models/client_notes.dart';
 import '../../setlist_editor/data/models/event_setlist.dart';
-import 'event_music.dart' show findCatalogSong;
+import 'event_music.dart' show findCatalogSong, normalizeSongTitle;
 
 /// The client's song requests for the event's Music tab: song-picker picks
 /// and the songs written into the questionnaire's free-text answers.
@@ -91,7 +91,7 @@ ClientRequestsSummary? summarizeClientRequests(
     if (song != null) {
       addCatalog(into, song);
     } else {
-      into.putIfAbsent('title:${_key(r.title)}',
+      into.putIfAbsent('title:${normalizeSongTitle(r.title)}',
           () => RequestedSong(title: r.title, artist: r.artist));
     }
   }
@@ -126,12 +126,6 @@ ClientRequestsSummary? summarizeClientRequests(
   );
   return summary.isEmpty ? null : summary;
 }
-
-String _key(String title) => title
-    .toLowerCase()
-    .replaceAll(RegExp(r"['’]"), '')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-    .trim();
 
 /// One requested song: a catalog song ([songId] set) or one the catalog
 /// doesn't have.

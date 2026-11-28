@@ -64,7 +64,7 @@ List<SongToLearn> songsToLearn(
 ]) {
   final seen = <String>{};
   bool fresh(String title) {
-    final k = _norm(title);
+    final k = normalizeSongTitle(title);
     return k.isNotEmpty && seen.add(k);
   }
 
@@ -126,16 +126,21 @@ int mustPlaysOnSetlist(ClientRequestsSummary? summary, EventSetlist? setlist) {
       .length;
 }
 
-String _norm(String s) => s
+final _nonWord = RegExp(r'[^\p{L}\p{M}\p{N}]+', unicode: true);
+
+/// A song title reduced for matching: lowercased, apostrophes dropped and
+/// everything but letters, marks and digits (in any script) collapsed to
+/// single spaces. "Don't Stop Believin'" → "dont stop believin".
+String normalizeSongTitle(String s) => s
     .toLowerCase()
     .replaceAll(RegExp(r"['’]"), '')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+    .replaceAll(_nonWord, ' ')
     .trim();
 
 /// Whether two song titles match, ignoring case and punctuation.
 bool sameSongTitle(String a, String b) {
-  final na = _norm(a);
-  return na.isNotEmpty && na == _norm(b);
+  final na = normalizeSongTitle(a);
+  return na.isNotEmpty && na == normalizeSongTitle(b);
 }
 
 /// The catalog song with this title (ignoring case and punctuation), if any.

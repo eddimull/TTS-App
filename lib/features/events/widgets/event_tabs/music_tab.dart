@@ -80,7 +80,7 @@ class MusicSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final songs = music?.songCount ?? event.performance?.songs.length ?? 0;
+    final songs = music?.gigSongCount ?? event.performance?.songs.length ?? 0;
     final toLearn = music?.toLearn ?? const [];
     final summary = music?.requestsSummary;
     final requests =
@@ -133,7 +133,7 @@ class MusicSummaryCard extends StatelessWidget {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 2),
                     child: Text(
-                      songLabel(e.displayTitle, e.displayArtist),
+                      songLabel(e.title, e.artist),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 15),

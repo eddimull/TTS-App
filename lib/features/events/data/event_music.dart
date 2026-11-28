@@ -27,20 +27,56 @@ class EventMusic {
 
   int get songCount => setlist?.songCount ?? 0;
 
+  /// Songs on this gig: the setlist's, or until it has any, the songs the
+  /// client asked to hear (must-play and if-time, catalog or not).
+  int get gigSongCount {
+    if (songCount > 0) return songCount;
+    final r = requestsSummary;
+    return (r?.mustPlaySongs.length ?? 0) + (r?.ifTimeSongs.length ?? 0);
+  }
+
   /// Worth a Music tab: setlist songs or client requests.
   bool get hasContent => songCount > 0 || requestsSummary != null;
 
-  List<SetlistEntry> get toLearn => songsToLearn(setlist);
+  List<SongToLearn> get toLearn => songsToLearn(setlist, requestsSummary);
 }
 
-/// Songs on this gig that aren't in the catalog: typed-in setlist entries,
-/// once each (by title, ignoring case), in setlist order.
-List<SetlistEntry> songsToLearn(EventSetlist? setlist) {
-  if (setlist == null) return const [];
+/// A song on this gig the band's catalog doesn't have: a typed-in setlist
+/// entry ([entry] set) or a client request.
+class SongToLearn {
+  const SongToLearn({required this.title, this.artist, this.entry});
+
+  factory SongToLearn.fromEntry(SetlistEntry e) =>
+      SongToLearn(title: e.displayTitle, artist: e.displayArtist, entry: e);
+
+  final String title;
+  final String? artist;
+  final SetlistEntry? entry;
+}
+
+/// Songs on this gig that aren't in the catalog, once each (by title,
+/// ignoring case and punctuation): typed-in setlist entries in setlist
+/// order, then must-play and if-time requests the catalog doesn't have.
+/// Do-not-play requests are never to learn.
+List<SongToLearn> songsToLearn(
+  EventSetlist? setlist, [
+  ClientRequestsSummary? requests,
+]) {
   final seen = <String>{};
+  bool fresh(String title) {
+    final k = _norm(title);
+    return k.isNotEmpty && seen.add(k);
+  }
+
   return [
-    for (final e in setlist.songs)
-      if (e.isCustom && seen.add(e.displayTitle.trim().toLowerCase())) e,
+    for (final e in setlist?.songs ?? const <SetlistEntry>[])
+      if (e.isCustom && fresh(e.displayTitle)) SongToLearn.fromEntry(e),
+    for (final r in [
+      ...?requests?.mustPlaySongs,
+      ...?requests?.ifTimeSongs,
+    ])
+      if (r.songId == null && fresh(r.title))
+        SongToLearn(title: r.title, artist: r.artist),
   ];
 }
 

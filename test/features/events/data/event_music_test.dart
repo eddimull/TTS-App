@@ -35,12 +35,90 @@ void main() {
         _song(5, custom: 'here for a good time '),
         _song(6, custom: ''),
       ]));
-      expect(list.map((e) => e.displayTitle),
+      expect(list.map((e) => e.title),
           ['Here for a Good Time', 'Boogie Wonderland']);
+      expect(list.every((e) => e.entry != null), isTrue);
     });
 
-    test('nothing without a setlist', () {
+    test('nothing without a setlist or requests', () {
       expect(songsToLearn(null), isEmpty);
+    });
+
+    test('out-of-catalog requests count before there is a setlist', () {
+      const requests = ClientRequestsSummary(
+        mustPlay: [],
+        doNotPlay: ['Wagon Wheel'],
+        mustPlaySongs: [
+          RequestedSong(title: 'September', artist: 'EWF', songId: 5),
+          RequestedSong(title: 'Valerie', artist: 'Amy Winehouse'),
+        ],
+        ifTimeSongs: [RequestedSong(title: 'Mr. Brightside')],
+      );
+      final list = songsToLearn(null, requests);
+      expect(list.map((e) => e.title), ['Valerie', 'Mr. Brightside']);
+      expect(list.first.artist, 'Amy Winehouse');
+      expect(list.first.entry, isNull);
+    });
+
+    test('a request already typed into the setlist is listed once', () {
+      const requests = ClientRequestsSummary(
+        mustPlay: [],
+        doNotPlay: [],
+        mustPlaySongs: [RequestedSong(title: "Don't Stop Believin'")],
+      );
+      final list = songsToLearn(
+          EventSetlist(id: 1, status: 'draft', songs: [
+            _song(1, custom: 'Dont Stop Believin'),
+          ]),
+          requests);
+      expect(list, hasLength(1));
+      expect(list.single.entry, isNotNull);
+    });
+
+    test('EventMusic.toLearn includes free-text requests', () {
+      final music = EventMusic(
+        clientNotes: ClientNotes.fromJson({
+          'requests': [
+            {'title': 'Valerie', 'kind': 'must_play'},
+            {'title': 'Wagon Wheel', 'kind': 'do_not_play'},
+          ],
+        }),
+      );
+      expect(music.toLearn.map((e) => e.title), ['Valerie']);
+    });
+  });
+
+  group('gigSongCount', () {
+    final notes = ClientNotes.fromJson({
+      'requests': [
+        {'title': 'Valerie', 'kind': 'must_play'},
+        {'title': 'Mr. Brightside', 'kind': 'if_time'},
+        {'title': 'Wagon Wheel', 'kind': 'do_not_play'},
+      ],
+    });
+
+    test('counts requested songs when there is no setlist', () {
+      expect(EventMusic(clientNotes: notes).gigSongCount, 2);
+    });
+
+    test('counts requested songs when the setlist is empty', () {
+      final music = EventMusic(
+          setlist: const EventSetlist(id: 1, status: 'draft', songs: []),
+          clientNotes: notes);
+      expect(music.gigSongCount, 2);
+    });
+
+    test('uses the setlist once it has songs', () {
+      final music = EventMusic(
+          setlist: EventSetlist(id: 1, status: 'draft', songs: [
+            _song(1, id: 5, title: 'September'),
+          ]),
+          clientNotes: notes);
+      expect(music.gigSongCount, 1);
+    });
+
+    test('zero with neither', () {
+      expect(const EventMusic().gigSongCount, 0);
     });
   });
 

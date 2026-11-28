@@ -10,6 +10,7 @@ class ClientRequestsSummary {
     required this.doNotPlay,
     this.mustPlaySongs = const [],
     this.ifTime = const [],
+    this.ifTimeSongs = const [],
     this.guidelines = const [],
     this.notInCatalog = const {},
     this.sourceName,
@@ -22,6 +23,9 @@ class ClientRequestsSummary {
   /// The songs behind [mustPlay], in the same order.
   final List<RequestedSong> mustPlaySongs;
   final List<String> ifTime;
+
+  /// The songs behind [ifTime], in the same order.
+  final List<RequestedSong> ifTimeSongs;
 
   /// Blanket wishes from the free text ("No slow songs", "No Taylor Swift").
   final List<String> guidelines;
@@ -105,11 +109,13 @@ ClientRequestsSummary? summarizeClientRequests(
     ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 
   final mustSongs = sorted(must);
+  final ifTimeSongs = sorted(ifTime);
   final all = [...must.values, ...ifTime.values, ...doNot.values];
   final summary = ClientRequestsSummary(
     mustPlay: [for (final s in mustSongs) s.label],
     mustPlaySongs: mustSongs,
-    ifTime: [for (final s in sorted(ifTime)) s.label],
+    ifTime: [for (final s in ifTimeSongs) s.label],
+    ifTimeSongs: ifTimeSongs,
     doNotPlay: [for (final s in sorted(doNot)) s.label],
     guidelines: notes?.rules ?? const [],
     notInCatalog: {

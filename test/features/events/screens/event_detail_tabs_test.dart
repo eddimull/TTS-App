@@ -469,7 +469,14 @@ void main() {
             ]),
           ),
           prefs: {'event_last_tab': 'music'});
-      expect(find.text('3'), findsOneWidget); // requests
+      // No setlist: the requested songs are the gig's songs, and the two
+      // the catalog doesn't have are to learn. Do-not-play counts nowhere.
+      expect(
+          find.bySemanticsLabel(
+              'Open music. 3 songs, 2 to learn, 3 requests'),
+          findsOneWidget);
+      expect(find.text('Atomic Dog'), findsOneWidget);
+      expect(find.text('Dance No More'), findsOneWidget);
     });
 
     testWidgets('picks alone show the Music tab', (tester) async {

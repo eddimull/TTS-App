@@ -54,6 +54,33 @@ void main() {
       expect(placeOnDay(_day, 'soon'), isNull);
     });
 
+    test('ISO times with fractions and zones keep their written clock', () {
+      expect(placeOnDay(_day, '2026-11-28T19:00:00.000'),
+          DateTime(2026, 11, 28, 19));
+      expect(placeOnDay(_day, '2026-11-28T19:00:00Z'), DateTime(2026, 11, 28, 19));
+      expect(placeOnDay(_day, '2026-11-28T19:00:00+02:00'),
+          DateTime(2026, 11, 28, 19));
+      expect(placeOnDay(_day, '2026-11-29T00:30:00Z'),
+          DateTime(2026, 11, 29, 0, 30));
+    });
+
+    test('end rollover is anchored to the show, not an early item', () {
+      final s = buildTimelineSpans(
+        entries: const [EventTimelineEntry(title: 'Load In', time: '00:30')],
+        eventDate: _day,
+        showTime: '19:00',
+        endTime: '01:00',
+      );
+      expect(s.last.isShowTime, isTrue);
+      expect(s.last.end, DateTime(2026, 11, 29, 1));
+    });
+
+    test('isAfterEventDay follows the placed start', () {
+      expect(isAfterEventDay(placeOnDay(_day, '2027-03-01 15:00'), _day), isFalse);
+      expect(isAfterEventDay(placeOnDay(_day, '2026-11-29 00:30'), _day), isTrue);
+      expect(isAfterEventDay(null, _day), isFalse);
+    });
+
     test('untimed entries go last', () {
       final s = buildTimelineSpans(
         entries: const [

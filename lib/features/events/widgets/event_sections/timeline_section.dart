@@ -80,17 +80,24 @@ class TimelineSection extends StatelessWidget {
   }
 
   /// The song of the wedding dance whose name matches [span]'s title.
+  /// Dances saved by the editor use keys like "father_daughter", so both
+  /// sides are reduced to lower-case words first.
   String? _songFor(TimelineSpan span) {
-    final title = span.title.toLowerCase().trim();
+    final title = _words(span.title);
     if (title.isEmpty) return null;
     for (final d in dances) {
       final song = d.data?.trim();
-      final name = d.title.toLowerCase().trim();
+      final name = _words(d.title);
       if (song == null || song.isEmpty || name.isEmpty) continue;
       if (title.contains(name) || name.contains(title)) return song;
     }
     return null;
   }
+
+  static String _words(String s) => s
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
+      .trim();
 }
 
 class _TimelineRow extends StatelessWidget {
@@ -131,6 +138,7 @@ class _TimelineRow extends StatelessWidget {
       label: [
         span.title,
         range,
+        if (song != null) 'song: $song',
         if (isDone) 'done',
         if (isNow) 'happening now',
         if (left != null) '${shortDuration(left)} left',
@@ -166,7 +174,7 @@ class _TimelineRow extends StatelessWidget {
                           ),
                         ),
                       ),
-                      if (isNextDay(span.rawTime, eventDate)) ...[
+                      if (isAfterEventDay(span.start, eventDate)) ...[
                         const NextDayBadge(),
                         const SizedBox(width: 4),
                       ],

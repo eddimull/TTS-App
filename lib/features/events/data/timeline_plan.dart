@@ -65,31 +65,46 @@ class TimelineSpan {
   }
 }
 
-final _clockRe = RegExp(r'(\d{1,2}):(\d{2})(?::\d{2})?$');
+// The written clock time at the end of a value: "19:00", "19:00:00",
+// "2026-11-28 19:00" or ISO "2026-11-28T19:00:00.000Z" / "...+02:00". The
+// zone suffix is ignored: times are the band's local wall-clock time.
+final _clockRe = RegExp(
+    r'(?:^|[T\s])(\d{1,2}):(\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}(?::?\d{2})?)?$');
+final _dateRe = RegExp(r'^(\d{4})-(\d{2})-(\d{2})');
 
 /// Places a stored time on the event's day. Dates in timeline times are
 /// sometimes left over from another year, so only the clock time is trusted,
 /// except that a date exactly one day after the event marks an after-midnight
 /// item.
 DateTime? placeOnDay(DateTime eventDate, String? raw) {
-  final m = _clockRe.firstMatch(raw?.trim() ?? '');
+  final value = raw?.trim() ?? '';
+  final m = _clockRe.firstMatch(value);
   if (m == null) return null;
   final day = DateTime(eventDate.year, eventDate.month, eventDate.day);
   var at = DateTime(day.year, day.month, day.day, int.parse(m.group(1)!),
       int.parse(m.group(2)!));
-  final parsed = DateTime.tryParse(raw!.trim());
-  if (parsed != null) {
-    final pDay = DateTime(parsed.year, parsed.month, parsed.day);
-    if (pDay == DateTime(day.year, day.month, day.day + 1)) {
+  final d = _dateRe.firstMatch(value);
+  if (d != null) {
+    final written = DateTime(
+        int.parse(d.group(1)!), int.parse(d.group(2)!), int.parse(d.group(3)!));
+    if (written == DateTime(day.year, day.month, day.day + 1)) {
       at = at.add(const Duration(days: 1));
     }
   }
   return at;
 }
 
+/// Whether [start] falls after the event's calendar day.
+bool isAfterEventDay(DateTime? start, DateTime eventDate) {
+  if (start == null) return false;
+  final day = DateTime(eventDate.year, eventDate.month, eventDate.day);
+  return !start.isBefore(DateTime(day.year, day.month, day.day + 1));
+}
+
 /// The event's timeline as spans, sorted by start, with the show time pinned
-/// in when [showTime] is set. [endTime] ("HH:mm") closes the last span; an
-/// end earlier than the last start is taken to be after midnight.
+/// in when [showTime] is set. [endTime] closes the last span; an end not
+/// after the show (or, with no show time, the first item) is taken to be
+/// after midnight.
 List<TimelineSpan> buildTimelineSpans({
   required List<EventTimelineEntry> entries,
   required DateTime eventDate,
@@ -108,7 +123,9 @@ List<TimelineSpan> buildTimelineSpans({
     if (showTime != null && showTime.isNotEmpty)
       (
         title: 'Show Time',
-        raw: '${DateFormat('yyyy-MM-dd').format(eventDate)} $showTime',
+        raw: _dateRe.hasMatch(showTime)
+            ? showTime
+            : '${DateFormat('yyyy-MM-dd').format(eventDate)} $showTime',
         start: placeOnDay(eventDate, showTime),
         pin: true,
         idx: null,
@@ -128,8 +145,10 @@ List<TimelineSpan> buildTimelineSpans({
   final sorted = [for (final p in indexed) p.$2];
 
   final timed = [for (final it in sorted) if (it.start != null) it.start!];
+  final showStart = placeOnDay(eventDate, showTime);
+  final anchor = showStart ?? (timed.isNotEmpty ? timed.first : null);
   DateTime? eventEnd = placeOnDay(eventDate, endTime);
-  if (eventEnd != null && timed.isNotEmpty && !eventEnd.isAfter(timed.first)) {
+  if (eventEnd != null && anchor != null && !eventEnd.isAfter(anchor)) {
     eventEnd = eventEnd.add(const Duration(days: 1));
   }
 

@@ -111,11 +111,14 @@ class HeaderStatus {
 HeaderStatus headerStatus(EventDetail event, DateTime now) {
   final date = event.parsedDate;
   final times = headerTimes(event);
+  // Same sources as the tiles. The show is pinned in only when it comes from
+  // the event itself; a show found on the timeline is already a span.
+  final eventShow = _nonEmpty(event.startTime) ?? _nonEmpty(event.time);
   final spans = buildTimelineSpans(
     entries: event.timeline,
     eventDate: date,
-    showTime: event.time,
-    endTime: event.endTime,
+    showTime: eventShow,
+    endTime: times.end,
   );
   final timed = [for (final s in spans) if (s.start != null) s];
 
@@ -128,7 +131,12 @@ HeaderStatus headerStatus(EventDetail event, DateTime now) {
   }
 
   final dayStart = timed.isNotEmpty ? timed.first.start! : (loadIn ?? show);
-  final dayEnd = end ?? (timed.isNotEmpty ? timed.last.start : show);
+  // Without an end time, the day runs to the last item's effective end.
+  final last = timed.isNotEmpty ? timed.last : null;
+  final dayEnd = end ??
+      (last != null
+          ? (last.end ?? last.start!.add(openEndedSpan))
+          : show?.add(openEndedSpan));
   final live = isLeaveDay(event, now) ||
       (dayStart != null &&
           dayEnd != null &&
@@ -394,3 +402,5 @@ class _DayBar extends StatelessWidget {
     );
   }
 }
+
+String? _nonEmpty(String? s) => (s == null || s.isEmpty) ? null : s;

@@ -13,9 +13,11 @@ class TimelineTab extends StatelessWidget {
     return TimelineSection(
       entries: event.timeline,
       eventDate: event.parsedDate,
-      showTime: event.time,
+      showTime: _nonEmpty(event.startTime) ?? _nonEmpty(event.time),
       endTime: event.endTime,
       dances: event.wedding?.dances ?? const [],
     );
   }
 }
+
+String? _nonEmpty(String? s) => (s == null || s.isEmpty) ? null : s;

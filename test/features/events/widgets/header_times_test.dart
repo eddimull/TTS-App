@@ -6,21 +6,29 @@ import 'package:tts_bandmate/features/events/data/timeline_plan.dart';
 import 'package:tts_bandmate/features/events/widgets/event_sections/timeline_section.dart';
 import 'package:tts_bandmate/features/events/widgets/header_times.dart';
 
-EventDetail _event() => EventDetail.fromJson({
+EventDetail _event({
+  String? time = '19:00',
+  String? startTime,
+  String? endTime = '23:00',
+  List<Map<String, dynamic>>? timeline,
+}) =>
+    EventDetail.fromJson({
       'id': 1,
       'key': 'k',
       'title': 'Suire Reception',
       'date': '2026-11-28',
-      'time': '19:00',
-      'end_time': '23:00',
+      'time': time,
+      'start_time': startTime,
+      'end_time': endTime,
       'can_write': true,
       'members': <dynamic>[],
-      'timeline': [
-        {'title': 'Load In', 'time': '2026-11-28 15:00'},
-        {'title': 'Soundcheck', 'time': '2026-11-28 16:00'},
-        {'title': 'Quiet', 'time': '2026-11-28 18:00'},
-        {'title': 'First Dance', 'time': '2026-11-28 19:50'},
-      ],
+      'timeline': timeline ??
+          [
+            {'title': 'Load In', 'time': '2026-11-28 15:00'},
+            {'title': 'Soundcheck', 'time': '2026-11-28 16:00'},
+            {'title': 'Quiet', 'time': '2026-11-28 18:00'},
+            {'title': 'First Dance', 'time': '2026-11-28 19:50'},
+          ],
     });
 
 void main() {
@@ -55,6 +63,25 @@ void main() {
     });
   });
 
+  test('the day bar uses start_time like the tiles do', () {
+    final e = _event(time: null, startTime: '19:00', timeline: [
+      {'title': 'Load In', 'time': '16:00'},
+    ]);
+    final s = headerStatus(e, DateTime(2026, 11, 28, 19, 30));
+    expect(s.show!.state, SpanState.now);
+    expect(s.day!.current!.title, 'Show Time');
+  });
+
+  test('without an end time the day runs an hour past the last item', () {
+    final e = _event(time: '23:30', endTime: null, timeline: [
+      {'title': 'Load In', 'time': '20:00'},
+    ]);
+    final s = headerStatus(e, DateTime(2026, 11, 29, 0, 10));
+    expect(s.live, isTrue);
+    expect(s.day, isNotNull);
+    expect(s.day!.current!.title, 'Show Time');
+  });
+
   testWidgets('timeline tab checks off past items and shows time left',
       (tester) async {
     final e = _event();
@@ -68,7 +95,7 @@ void main() {
               showTime: e.time,
               endTime: e.endTime,
               dances: const [
-                WeddingDance(title: 'First Dance', data: 'At Last'),
+                WeddingDance(title: 'first_dance', data: 'At Last'),
               ],
             ),
           ),

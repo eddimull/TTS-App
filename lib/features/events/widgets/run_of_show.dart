@@ -94,7 +94,8 @@ class _Block extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Container(
-          height: runOfShowBlockHeight(d),
+          // A minimum, so scaled-up text can still grow the block.
+          constraints: BoxConstraints(minHeight: runOfShowBlockHeight(d)),
           padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
           decoration: BoxDecoration(
             color: isPause ? null : tint.withValues(alpha: 0.18),
@@ -140,7 +141,7 @@ class _Block extends StatelessWidget {
                             ),
                           ),
                         ),
-                        if (isNextDay(span.rawTime, eventDate)) ...[
+                        if (isAfterEventDay(span.start, eventDate)) ...[
                           const SizedBox(width: 4),
                           const NextDayBadge(),
                         ],

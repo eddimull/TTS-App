@@ -56,6 +56,22 @@ class SongSheetSong {
         recordingUrl: recordingFor(e.displayTitle, event),
       );
 
+  /// From a song to learn: its setlist entry when it is typed into the
+  /// setlist, otherwise the client's request as written.
+  factory SongSheetSong.toLearn(SongToLearn s, {required EventDetail event}) {
+    const role = 'Not in our catalog';
+    final entry = s.entry;
+    if (entry != null) {
+      return SongSheetSong.fromEntry(entry, role: role, event: event);
+    }
+    return SongSheetSong(
+      title: s.title,
+      artist: s.artist,
+      role: role,
+      recordingUrl: recordingFor(s.title, event),
+    );
+  }
+
   /// From a special dance; its song is matched to the catalog by title.
   factory SongSheetSong.fromDance(
     WeddingDance d, {

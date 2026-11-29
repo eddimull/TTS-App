@@ -109,12 +109,11 @@ class _EventMusicScreenState extends ConsumerState<EventMusicScreen> {
           child: _Rows(children: [
             for (final e in toLearn)
               _TapRow(
-                title: e.displayTitle,
-                subtitle: songLabel('Not in catalog', e.displayArtist),
+                title: e.title,
+                subtitle: songLabel('Not in catalog', e.artist),
                 onTap: () => showSongSheet(context,
                     event: event,
-                    song: SongSheetSong.fromEntry(e,
-                        role: 'Not in our catalog', event: event)),
+                    song: SongSheetSong.toLearn(e, event: event)),
               ),
           ]),
         ),
@@ -193,7 +192,7 @@ class _EventMusicScreenState extends ConsumerState<EventMusicScreen> {
           ],
           AddToRehearsalAction(
             event: event,
-            titles: [for (final e in toLearn) e.displayTitle],
+            titles: [for (final e in toLearn) e.title],
           ),
           for (final entry in sections.entries) ...[
             const SizedBox(height: 20),

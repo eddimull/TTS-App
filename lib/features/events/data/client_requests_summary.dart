@@ -1,6 +1,6 @@
 import '../../setlist/data/models/client_notes.dart';
 import '../../setlist_editor/data/models/event_setlist.dart';
-import 'event_music.dart' show findCatalogSong;
+import 'event_music.dart' show findCatalogSong, normalizeSongTitle;
 
 /// The client's song requests for the event's Music tab: song-picker picks
 /// and the songs written into the questionnaire's free-text answers.
@@ -10,6 +10,7 @@ class ClientRequestsSummary {
     required this.doNotPlay,
     this.mustPlaySongs = const [],
     this.ifTime = const [],
+    this.ifTimeSongs = const [],
     this.guidelines = const [],
     this.notInCatalog = const {},
     this.sourceName,
@@ -22,6 +23,9 @@ class ClientRequestsSummary {
   /// The songs behind [mustPlay], in the same order.
   final List<RequestedSong> mustPlaySongs;
   final List<String> ifTime;
+
+  /// The songs behind [ifTime], in the same order.
+  final List<RequestedSong> ifTimeSongs;
 
   /// Blanket wishes from the free text ("No slow songs", "No Taylor Swift").
   final List<String> guidelines;
@@ -87,7 +91,7 @@ ClientRequestsSummary? summarizeClientRequests(
     if (song != null) {
       addCatalog(into, song);
     } else {
-      into.putIfAbsent('title:${_key(r.title)}',
+      into.putIfAbsent('title:${normalizeSongTitle(r.title)}',
           () => RequestedSong(title: r.title, artist: r.artist));
     }
   }
@@ -105,11 +109,13 @@ ClientRequestsSummary? summarizeClientRequests(
     ..sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
 
   final mustSongs = sorted(must);
+  final ifTimeSongs = sorted(ifTime);
   final all = [...must.values, ...ifTime.values, ...doNot.values];
   final summary = ClientRequestsSummary(
     mustPlay: [for (final s in mustSongs) s.label],
     mustPlaySongs: mustSongs,
-    ifTime: [for (final s in sorted(ifTime)) s.label],
+    ifTime: [for (final s in ifTimeSongs) s.label],
+    ifTimeSongs: ifTimeSongs,
     doNotPlay: [for (final s in sorted(doNot)) s.label],
     guidelines: notes?.rules ?? const [],
     notInCatalog: {
@@ -120,12 +126,6 @@ ClientRequestsSummary? summarizeClientRequests(
   );
   return summary.isEmpty ? null : summary;
 }
-
-String _key(String title) => title
-    .toLowerCase()
-    .replaceAll(RegExp(r"['’]"), '')
-    .replaceAll(RegExp(r'[^a-z0-9]+'), ' ')
-    .trim();
 
 /// One requested song: a catalog song ([songId] set) or one the catalog
 /// doesn't have.

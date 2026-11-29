@@ -1,5 +1,28 @@
 # Changelog
 
+## [1.32.0](https://github.com/eddimull/TTS-App/compare/v1.31.0...v1.32.0) (2026-11-29)
+
+
+### Features
+
+* **events:** calendar-style timeline editor with item end times ([6c5355a](https://github.com/eddimull/TTS-App/commit/6c5355a43975f781676838a514fb3428c9485784))
+* **events:** live header status, detailed timeline and run-of-show editor ([555edd9](https://github.com/eddimull/TTS-App/commit/555edd9d46fff9c820538ad7060c369bf893596c))
+* **events:** live timeline status, item end times and a calendar-style timeline editor ([c1a2871](https://github.com/eddimull/TTS-App/commit/c1a2871f7d3a287587e590397ed789a81c0aaedc))
+* **events:** show questionnaire free-text requests on the Music tab ([fe192f1](https://github.com/eddimull/TTS-App/commit/fe192f13ae188d46446fcd8e9db7cfeed11c41f9))
+* **finances:** write off a booking's remaining balance ([acdc85f](https://github.com/eddimull/TTS-App/commit/acdc85f4660db3c3a6ea3ba2255ddf2a81ed8a9e))
+* **finances:** write off a booking's remaining balance ([76c2d85](https://github.com/eddimull/TTS-App/commit/76c2d85e02a78d312c4a3dd0d59aa2b73c2021b9))
+
+
+### Bug Fixes
+
+* **events:** address timeline review findings ([b875bfb](https://github.com/eddimull/TTS-App/commit/b875bfb33a452293b0a5ed9a19b4dec33e8b5454))
+* **events:** count out-of-catalog requests as songs to learn ([eb6c003](https://github.com/eddimull/TTS-App/commit/eb6c00337e0af3c735fd76113828252f78a952fd))
+* **events:** count out-of-catalog requests as songs to learn ([bc94e20](https://github.com/eddimull/TTS-App/commit/bc94e20548eb5ef0de20b83629c3dfe75be2d6ef))
+* **events:** key requests by catalog id; count on-setlist from the summary ([21c5143](https://github.com/eddimull/TTS-App/commit/21c5143911358f1eecd5805785a901e817668900))
+* **events:** match song titles in any script ([4c0000c](https://github.com/eddimull/TTS-App/commit/4c0000c69883769c0ccc87db1d501c059b6eee9b))
+* **finances:** harden write-off sheet per review ([fa8fb15](https://github.com/eddimull/TTS-App/commit/fa8fb1568549cd5270c6d2eb00ba6e7825f5bacf))
+* **finances:** refresh Finances lists after payment changes; local write-off date ([c19e6eb](https://github.com/eddimull/TTS-App/commit/c19e6ebb35c560425f95be2e24e636d7932801e7))
+
 ## [1.31.0](https://github.com/eddimull/TTS-App/compare/v1.30.1...v1.31.0) (2026-11-05)
 
 

@@ -23,6 +23,7 @@ class TimelineSpan {
     required this.end,
     this.isShowTime = false,
     this.sourceIndex,
+    this.hasFixedEnd = false,
   });
 
   final String title;
@@ -34,8 +35,12 @@ class TimelineSpan {
   /// Null when the entry has no usable time; such items sort last.
   final DateTime? start;
 
-  /// Null when nothing later is known.
+  /// The stored end when the entry has one, else the next later start or
+  /// the event's end. Null when nothing later is known.
   final DateTime? end;
+
+  /// [end] was set on the entry rather than worked out.
+  final bool hasFixedEnd;
 
   /// The pinned row made from the event's show time, not a timeline entry.
   final bool isShowTime;
@@ -111,12 +116,13 @@ List<TimelineSpan> buildTimelineSpans({
   String? showTime,
   String? endTime,
 }) {
-  final items = <({String title, String? raw, DateTime? start, bool pin, int? idx})>[
+  final items = <({String title, String? raw, DateTime? start, DateTime? end, bool pin, int? idx})>[
     for (var i = 0; i < entries.length; i++)
       (
         title: entries[i].title,
         raw: entries[i].time,
         start: placeOnDay(eventDate, entries[i].time),
+        end: placeOnDay(eventDate, entries[i].end),
         pin: false,
         idx: i,
       ),
@@ -127,6 +133,7 @@ List<TimelineSpan> buildTimelineSpans({
             ? showTime
             : '${DateFormat('yyyy-MM-dd').format(eventDate)} $showTime',
         start: placeOnDay(eventDate, showTime),
+        end: null,
         pin: true,
         idx: null,
       ),
@@ -158,11 +165,18 @@ List<TimelineSpan> buildTimelineSpans({
         title: it.title,
         rawTime: it.raw,
         start: it.start,
-        end: _endFor(it.start, timed, eventEnd),
+        end: _fixedEnd(it.start, it.end) ?? _endFor(it.start, timed, eventEnd),
+        hasFixedEnd: _fixedEnd(it.start, it.end) != null,
         isShowTime: it.pin,
         sourceIndex: it.idx,
       ),
   ];
+}
+
+/// A stored end, moved past midnight when it isn't after the start.
+DateTime? _fixedEnd(DateTime? start, DateTime? end) {
+  if (start == null || end == null || end == start) return null;
+  return end.isAfter(start) ? end : end.add(const Duration(days: 1));
 }
 
 DateTime? _endFor(DateTime? start, List<DateTime> timed, DateTime? eventEnd) {

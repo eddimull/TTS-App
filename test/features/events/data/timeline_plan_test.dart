@@ -81,6 +81,24 @@ void main() {
       expect(isAfterEventDay(null, _day), isFalse);
     });
 
+    test('a stored end wins over the next start; past midnight rolls over', () {
+      final s = buildTimelineSpans(
+        entries: const [
+          EventTimelineEntry(
+              title: 'Set 1', time: '2026-11-28 20:00', end: '2026-11-28 20:45'),
+          EventTimelineEntry(title: 'Set 2', time: '2026-11-28 21:00'),
+          EventTimelineEntry(title: 'Send-off', time: '23:30', end: '00:15'),
+        ],
+        eventDate: _day,
+      );
+      expect(s[0].end, DateTime(2026, 11, 28, 20, 45));
+      expect(s[0].hasFixedEnd, isTrue);
+      expect(s[0].stateAt(DateTime(2026, 11, 28, 20, 50)), SpanState.done);
+      expect(s[1].end, DateTime(2026, 11, 28, 23, 30));
+      expect(s[1].hasFixedEnd, isFalse);
+      expect(s[2].end, DateTime(2026, 11, 29, 0, 15));
+    });
+
     test('untimed entries go last', () {
       final s = buildTimelineSpans(
         entries: const [

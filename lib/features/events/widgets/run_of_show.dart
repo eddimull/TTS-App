@@ -26,7 +26,7 @@ class RunOfShow extends StatelessWidget {
     required this.spans,
     required this.eventDate,
     required this.onEdit,
-    required this.onRemove,
+    this.onRemove,
     required this.onEditShowTime,
   });
 
@@ -35,7 +35,9 @@ class RunOfShow extends StatelessWidget {
 
   /// Called with the span's [TimelineSpan.sourceIndex].
   final ValueChanged<int> onEdit;
-  final ValueChanged<int> onRemove;
+
+  /// Null hides the remove buttons.
+  final ValueChanged<int>? onRemove;
   final VoidCallback onEditShowTime;
 
   @override
@@ -52,9 +54,9 @@ class RunOfShow extends StatelessWidget {
               onTap: spans[i].isShowTime
                   ? onEditShowTime
                   : () => onEdit(spans[i].sourceIndex!),
-              onRemove: spans[i].isShowTime
+              onRemove: spans[i].isShowTime || onRemove == null
                   ? null
-                  : () => onRemove(spans[i].sourceIndex!),
+                  : () => onRemove!(spans[i].sourceIndex!),
             ),
           ),
       ],

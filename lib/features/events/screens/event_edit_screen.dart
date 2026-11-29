@@ -8,12 +8,12 @@ import 'package:flutter/material.dart' show DefaultMaterialLocalizations, Reorde
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../shared/cache/cache_invalidator.dart';
 import '../../../shared/utils/maps_launch.dart';
-import '../../../shared/utils/time_format.dart';
 import '../../../shared/widgets/auth_thumbnail.dart';
 import '../data/models/attire_chip.dart';
 import '../data/models/event_detail.dart';
 import '../data/timeline_plan.dart';
 import '../widgets/run_of_show.dart';
+import 'timeline_editor_screen.dart';
 import '../data/events_repository.dart';
 import '../providers/attire_chips_provider.dart';
 import '../../../shared/widgets/attachment_widgets.dart';
@@ -24,9 +24,10 @@ import 'package:tts_bandmate/core/theme/context_colors.dart';
 // ── Mutable edit-time models ──────────────────────────────────────────────────
 
 class _TimelineEntry {
-  _TimelineEntry({required this.title, this.time});
+  _TimelineEntry({required this.title, this.time, this.end});
   String title;
-  String? time; // "HH:mm"
+  String? time; // "YYYY-MM-DD HH:mm"
+  String? end; // "YYYY-MM-DD HH:mm"; null runs until the next item
 }
 
 class _WeddingQuestionDetail {
@@ -130,6 +131,7 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
         .map((t) => _TimelineEntry(
               title: t.title,
               time: t.time != null ? _normaliseDateTime(t.time!) : null,
+              end: t.end != null ? _normaliseDateTime(t.end!) : null,
             ))
         .toList();
 
@@ -163,7 +165,7 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
         ?.map((d) => _WeddingDance(title: d.title, data: d.data))
         .toList();
     _initTimeline = _timeline
-        .map((t) => _TimelineEntry(title: t.title, time: t.time))
+        .map((t) => _TimelineEntry(title: t.title, time: t.time, end: t.end))
         .toList();
   }
 
@@ -230,7 +232,8 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
     if (_timeline.length != _initTimeline.length) return true;
     for (int i = 0; i < _timeline.length; i++) {
       if (_timeline[i].title != _initTimeline[i].title ||
-          _timeline[i].time != _initTimeline[i].time) {
+          _timeline[i].time != _initTimeline[i].time ||
+          _timeline[i].end != _initTimeline[i].end) {
         return true;
       }
     }
@@ -295,7 +298,7 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
         // clear it (rule is nullable|string).
         attire: _attire.text,
         timeline: _timeline
-            .map((t) => EventTimelineEntry(title: t.title, time: t.time))
+            .map((t) => EventTimelineEntry(title: t.title, time: t.time, end: t.end))
             .toList(),
         // Nullable toggles — send only when the event tracks the field
         // (null on the model means "this event doesn't have it").
@@ -458,355 +461,32 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
 
   // ── Timeline helpers ────────────────────────────────────────────────────────
 
-  Future<void> _addTimelineEntry() async {
-    final titleCtrl = TextEditingController();
-    // Default to event date at 19:00; user can scroll to any date/time including next day.
-    DateTime picked = DateTime(_date.year, _date.month, _date.day, 19, 0);
-    String? entryTime; // "YYYY-MM-DD HH:mm" or null
-
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) {
-          final bg = CupertinoColors.systemBackground.resolveFrom(ctx);
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-            child: Container(
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Drag handle
-                    _SheetDragHandle(sheetContext: ctx),
-                    // Header row
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        children: [
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                color: CupertinoColors.destructiveRed.resolveFrom(ctx),
-                              ),
-                            ),
-                          ),
-                          const Expanded(
-                            child: Text(
-                              'Add Timeline Entry',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                            onPressed: () {
-                              final label = titleCtrl.text.trim();
-                              if (label.isEmpty) return;
-                              setState(() {
-                                _timeline.add(_TimelineEntry(title: label, time: entryTime));
-                                _timeline.sort((a, b) {
-                                  if (a.time == null && b.time == null) return 0;
-                                  if (a.time == null) return 1;
-                                  if (b.time == null) return -1;
-                                  final aDt = DateTime.tryParse(a.time!);
-                                  final bDt = DateTime.tryParse(b.time!);
-                                  if (aDt == null || bDt == null) return a.time!.compareTo(b.time!);
-                                  return aDt.compareTo(bDt);
-                                });
-                              });
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text('Add'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Label field
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: CupertinoTextField(
-                        controller: titleCtrl,
-                        placeholder: 'Label (e.g. Doors Open)',
-                        textCapitalization: TextCapitalization.sentences,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                    ),
-                  // Date & time picker trigger
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                    child: GestureDetector(
-                      onTap: () async {
-                        await showCupertinoModalPopup<void>(
-                          context: ctx,
-                          builder: (_) => Container(
-                            height: 320,
-                            color: CupertinoColors.systemBackground.resolveFrom(ctx),
-                            child: Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    CupertinoButton(
-                                      child: const Text('Clear'),
-                                      onPressed: () {
-                                        setDlgState(() => entryTime = null);
-                                        Navigator.pop(ctx);
-                                      },
-                                    ),
-                                    CupertinoButton(
-                                      child: const Text('Done'),
-                                      onPressed: () {
-                                        setDlgState(() => entryTime = _normaliseDateTime(picked.toIso8601String()));
-                                        Navigator.pop(ctx);
-                                      },
-                                    ),
-                                  ],
-                                ),
-                                Expanded(
-                                  child: CupertinoDatePicker(
-                                    mode: CupertinoDatePickerMode.dateAndTime,
-                                    initialDateTime: entryTime != null
-                                        ? (DateTime.tryParse(entryTime!) ?? picked)
-                                        : picked,
-                                    onDateTimeChanged: (dt) => picked = dt,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: CupertinoColors.separator.resolveFrom(ctx),
-                          ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(CupertinoIcons.calendar, size: 16),
-                            const SizedBox(width: 6),
-                            Text(
-                              entryTime != null
-                                  ? _formatEntryLabel(entryTime!)
-                                  : 'Set date & time (optional)',
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: entryTime != null
-                                    ? CupertinoColors.label.resolveFrom(ctx)
-                                    : CupertinoColors.placeholderText.resolveFrom(ctx),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
+  /// Opens the calendar-style editor; Done replaces the timeline and the
+  /// show / end times (both can be dragged there).
+  Future<void> _openTimelineEditor() async {
+    final result = await Navigator.of(context).push<TimelineEditResult>(
+      CupertinoPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => TimelineEditorScreen(
+          entries: [
+            for (final t in _timeline)
+              EventTimelineEntry(title: t.title, time: t.time, end: t.end),
+          ],
+          eventDate: _date,
+          showTime: _startTime,
+          endTime: _endTime,
+        ),
       ),
     );
-
-    titleCtrl.dispose();
-  }
-
-  /// Human-readable label for a "YYYY-MM-DD HH:mm" entry time shown in the dialog.
-  String _formatEntryLabel(String time) {
-    final dt = DateTime.tryParse(time);
-    if (dt == null) return time;
-    final sameDay = dt.year == _date.year && dt.month == _date.month && dt.day == _date.day;
-    final timeStr = toAmPm(time);
-    return sameDay ? timeStr : '$timeStr (+1 day)';
-  }
-
-  void _removeTimelineEntry(int index) {
-    setState(() => _timeline.removeAt(index));
-  }
-
-  Future<void> _editTimelineEntry(int index) async {
-    final entry = _timeline[index];
-    final titleCtrl = TextEditingController(text: entry.title);
-
-    // Initialise picker to the entry's stored time, falling back to event date at 19:00.
-    DateTime picked = entry.time != null
-        ? (DateTime.tryParse(entry.time!) ?? DateTime(_date.year, _date.month, _date.day, 19, 0))
-        : DateTime(_date.year, _date.month, _date.day, 19, 0);
-
-    // Track the dialog's working time independently so Clear works correctly.
-    String? entryTime = entry.time;
-
-    await showCupertinoModalPopup<void>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) {
-          final bg = CupertinoColors.systemBackground.resolveFrom(ctx);
-          return Padding(
-            padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(ctx).bottom),
-            child: Container(
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Drag handle
-                    _SheetDragHandle(sheetContext: ctx),
-                    // Header row
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Row(
-                        children: [
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                            onPressed: () => Navigator.pop(ctx),
-                            child: Text(
-                              'Cancel',
-                              style: TextStyle(
-                                color: CupertinoColors.destructiveRed.resolveFrom(ctx),
-                              ),
-                            ),
-                          ),
-                          const Expanded(
-                            child: Text(
-                              'Edit Entry',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                            ),
-                          ),
-                          CupertinoButton(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
-                            onPressed: () {
-                              final label = titleCtrl.text.trim();
-                              if (label.isEmpty) return;
-                              setState(() {
-                                _timeline[index] = _TimelineEntry(title: label, time: entryTime);
-                                _timeline.sort((a, b) {
-                                  if (a.time == null && b.time == null) return 0;
-                                  if (a.time == null) return 1;
-                                  if (b.time == null) return -1;
-                                  final aDt = DateTime.tryParse(a.time!);
-                                  final bDt = DateTime.tryParse(b.time!);
-                                  if (aDt == null || bDt == null) return a.time!.compareTo(b.time!);
-                                  return aDt.compareTo(bDt);
-                                });
-                              });
-                              Navigator.pop(ctx);
-                            },
-                            child: const Text('Save'),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // Label field
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: CupertinoTextField(
-                        controller: titleCtrl,
-                        placeholder: 'Label (e.g. Doors Open)',
-                        textCapitalization: TextCapitalization.sentences,
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                      ),
-                    ),
-                    // Date & time picker trigger
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-                      child: GestureDetector(
-                        onTap: () async {
-                          await showCupertinoModalPopup<void>(
-                            context: ctx,
-                            builder: (_) => Container(
-                              height: 320,
-                              color: CupertinoColors.systemBackground.resolveFrom(ctx),
-                              child: Column(
-                                children: [
-                                  Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      CupertinoButton(
-                                        child: const Text('Clear'),
-                                        onPressed: () {
-                                          setDlgState(() => entryTime = null);
-                                          Navigator.pop(ctx);
-                                        },
-                                      ),
-                                      CupertinoButton(
-                                        child: const Text('Done'),
-                                        onPressed: () {
-                                          setDlgState(() => entryTime = _normaliseDateTime(picked.toIso8601String()));
-                                          Navigator.pop(ctx);
-                                        },
-                                      ),
-                                    ],
-                                  ),
-                                  Expanded(
-                                    child: CupertinoDatePicker(
-                                      mode: CupertinoDatePickerMode.dateAndTime,
-                                      initialDateTime: entryTime != null
-                                          ? (DateTime.tryParse(entryTime!) ?? picked)
-                                          : picked,
-                                      onDateTimeChanged: (dt) => picked = dt,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              color: CupertinoColors.separator.resolveFrom(ctx),
-                            ),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Row(
-                            children: [
-                              const Icon(CupertinoIcons.calendar, size: 16),
-                              const SizedBox(width: 6),
-                              Text(
-                                entryTime != null
-                                    ? _formatEntryLabel(entryTime!)
-                                    : 'Set date & time (optional)',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: entryTime != null
-                                      ? CupertinoColors.label.resolveFrom(ctx)
-                                      : CupertinoColors.placeholderText.resolveFrom(ctx),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-
-    titleCtrl.dispose();
+    if (result == null || !mounted) return;
+    setState(() {
+      _timeline = [
+        for (final e in result.entries)
+          _TimelineEntry(title: e.title, time: e.time, end: e.end),
+      ];
+      _startTime = result.showTime;
+      _endTime = result.endTime;
+    });
   }
 
   // ── Wedding dance helpers ───────────────────────────────────────────────────
@@ -1630,7 +1310,7 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
               final spans = buildTimelineSpans(
                 entries: [
                   for (final t in _timeline)
-                    EventTimelineEntry(title: t.title, time: t.time),
+                    EventTimelineEntry(title: t.title, time: t.time, end: t.end),
                 ],
                 eventDate: _date,
                 showTime: _startTime,
@@ -1654,26 +1334,26 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
                 child: RunOfShow(
                   spans: spans,
                   eventDate: _date,
-                  onEdit: _editTimelineEntry,
-                  onRemove: _removeTimelineEntry,
-                  onEditShowTime: _pickStartTime,
+                  onEdit: (_) => _openTimelineEditor(),
+                  onRemove: (i) => setState(() => _timeline.removeAt(i)),
+                  onEditShowTime: _openTimelineEditor,
                 ),
               );
             }),
             if (_timeline.isNotEmpty || widget.event.time != null) _Divider(),
             CupertinoButton(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              onPressed: _addTimelineEntry,
+              onPressed: _openTimelineEditor,
               child: Row(
                 children: [
                   Icon(
-                    CupertinoIcons.plus_circle,
+                    CupertinoIcons.calendar,
                     size: 18,
                     color: CupertinoColors.activeBlue.resolveFrom(context),
                   ),
                   const SizedBox(width: 8),
                   Text(
-                    'Add Entry',
+                    'Edit Timeline',
                     style: TextStyle(
                       fontSize: 15,
                       color: CupertinoColors.activeBlue.resolveFrom(context),

@@ -115,7 +115,7 @@ class EventsRepository {
       // in EventDataService::applyAdditionalData). Pass an empty list to clear.
       if (timeline != null)
         'timeline': timeline
-            .map((e) => {'title': e.title, 'time': e.time})
+            .map((e) => {'title': e.title, 'time': e.time, 'end': e.end})
             .toList(),
       // Wedding sub-object: send only for events that have a wedding block.
       // Shape mirrors UpdateEventRequest: {onsite: bool?, dances: [{title, data}]}.

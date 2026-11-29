@@ -78,14 +78,19 @@ class EventMedia {
 }
 
 class EventTimelineEntry {
-  const EventTimelineEntry({required this.title, this.time});
+  const EventTimelineEntry({required this.title, this.time, this.end});
   final String title;
   final String? time; // e.g. "2026-04-15T19:00:00" or "19:00"
+
+  /// When the item ends, same formats as [time]. Null: it runs until the
+  /// next item starts.
+  final String? end;
 
   factory EventTimelineEntry.fromJson(Map<String, dynamic> json) =>
       EventTimelineEntry(
         title: json['title'] as String? ?? '',
         time: json['time'] as String?,
+        end: json['end'] as String?,
       );
 }
 

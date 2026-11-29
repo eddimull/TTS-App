@@ -6,7 +6,6 @@ import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/rendering.dart';
 import 'package:intl/intl.dart';
 import 'package:tts_bandmate/core/theme/context_colors.dart';
-import 'package:tts_bandmate/shared/utils/time_format.dart';
 
 import '../data/event_header_times.dart';
 import '../data/event_tabs.dart';
@@ -14,6 +13,7 @@ import '../data/leave_plan.dart';
 import '../data/models/event_detail.dart';
 import 'event_sections/flags_row.dart';
 import 'event_sections/venue_card.dart';
+import 'header_times.dart';
 import 'when_to_leave.dart';
 
 /// Pinned header for the event screen: the full header (date, Load-in / Show /
@@ -199,7 +199,6 @@ class EventHeaderContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final times = headerTimes(event);
     final hasVenue = event.venueName != null && event.venueName!.isNotEmpty;
     final hasFlags = event.isPublic != null ||
         event.outside != null ||
@@ -219,15 +218,7 @@ class EventHeaderContent extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(child: _TimeTile(label: 'Load-in', raw: times.loadIn)),
-              const SizedBox(width: 8),
-              Expanded(child: _TimeTile(label: 'Show', raw: times.show)),
-              const SizedBox(width: 8),
-              Expanded(child: _TimeTile(label: 'End', raw: times.end)),
-            ],
-          ),
+          HeaderTimes(event: event),
           // Sizes itself to nothing when the event has no leave time.
           Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -258,51 +249,6 @@ class EventHeaderContent extends StatelessWidget {
     final d = event.parsedDate;
     final sameYear = d.year == clock.now().year;
     return DateFormat(sameYear ? 'EEE, MMM d' : 'EEE, MMM d, y').format(d);
-  }
-}
-
-class _TimeTile extends StatelessWidget {
-  const _TimeTile({required this.label, required this.raw});
-  final String label;
-  final String? raw;
-
-  @override
-  Widget build(BuildContext context) {
-    final value = toAmPm(raw, fallback: '—');
-    return Semantics(
-      label: '$label ${raw == null ? 'not set' : value}',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: CupertinoColors.tertiarySystemBackground.resolveFrom(context),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              label,
-              style: TextStyle(fontSize: 12, color: context.secondaryText),
-            ),
-            const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(
-                value,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color:
-                      raw == null ? context.tertiaryText : context.primaryText,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }
 

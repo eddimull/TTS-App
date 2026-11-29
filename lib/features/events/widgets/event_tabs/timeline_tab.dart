@@ -14,7 +14,8 @@ class TimelineTab extends StatelessWidget {
       entries: event.timeline,
       eventDate: event.parsedDate,
       showTime: event.time,
-      eventDateStr: event.date,
+      endTime: event.endTime,
+      dances: event.wedding?.dances ?? const [],
     );
   }
 }

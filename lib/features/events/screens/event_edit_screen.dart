@@ -6,14 +6,14 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart' show DefaultMaterialLocalizations, ReorderableDragStartListener, ReorderableListView;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:timelines_plus/timelines_plus.dart';
 import '../../../shared/cache/cache_invalidator.dart';
 import '../../../shared/utils/maps_launch.dart';
 import '../../../shared/utils/time_format.dart';
 import '../../../shared/widgets/auth_thumbnail.dart';
-import '../../../shared/widgets/status_chip.dart';
 import '../data/models/attire_chip.dart';
 import '../data/models/event_detail.dart';
+import '../data/timeline_plan.dart';
+import '../widgets/run_of_show.dart';
 import '../data/events_repository.dart';
 import '../providers/attire_chips_provider.dart';
 import '../../../shared/widgets/attachment_widgets.dart';
@@ -807,47 +807,6 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
     );
 
     titleCtrl.dispose();
-  }
-
-  /// Builds a display-only sorted list that merges the pinned Show Time entry
-  /// (derived from [_startTime]) with the editable [_timeline] entries.
-  ///
-  /// Each record carries whether it is the pinned show-time row and, for
-  /// editable entries, the index into [_timeline] so tap/delete can target
-  /// the correct entry.
-  List<({bool isShowTime, _TimelineEntry entry, int? timelineIndex})>
-      _buildDisplayEntries() {
-    final showTime = _startTime;
-
-    // Build the editable entries list with their original indices.
-    final editable = <({bool isShowTime, _TimelineEntry entry, int? timelineIndex})>[
-      for (int i = 0; i < _timeline.length; i++)
-        (isShowTime: false, entry: _timeline[i], timelineIndex: i),
-    ];
-
-    if (showTime == null) return editable;
-
-    // Construct a display-only _TimelineEntry for the show-time pin, using
-    // the full "YYYY-MM-DD HH:mm" format so that sorting and isNextDay work.
-    final showTimeEntry = _TimelineEntry(
-      title: 'Show Time',
-      time: '${widget.event.date} $showTime',
-    );
-    final pinned = (isShowTime: true, entry: showTimeEntry, timelineIndex: null);
-
-    final combined = [...editable, pinned];
-    combined.sort((a, b) {
-      final aTime = a.entry.time;
-      final bTime = b.entry.time;
-      if (aTime == null && bTime == null) return 0;
-      if (aTime == null) return 1;
-      if (bTime == null) return -1;
-      final aDt = DateTime.tryParse(aTime);
-      final bDt = DateTime.tryParse(bTime);
-      if (aDt == null || bDt == null) return aTime.compareTo(bTime);
-      return aDt.compareTo(bDt);
-    });
-    return combined;
   }
 
   // ── Wedding dance helpers ───────────────────────────────────────────────────
@@ -1668,9 +1627,17 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
           const _SectionHeader(title: 'Timeline'),
           _FormCard(children: [
             Builder(builder: (context) {
-              final displayEntries = _buildDisplayEntries();
+              final spans = buildTimelineSpans(
+                entries: [
+                  for (final t in _timeline)
+                    EventTimelineEntry(title: t.title, time: t.time),
+                ],
+                eventDate: _date,
+                showTime: _startTime,
+                endTime: _endTime,
+              );
               // Show the empty state only when there is no Show Time pin either.
-              if (displayEntries.isEmpty) {
+              if (spans.isEmpty) {
                 return Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                   child: Text(
@@ -1683,100 +1650,13 @@ class _EventEditScreenState extends ConsumerState<EventEditScreen> {
                 );
               }
               return Padding(
-                padding: const EdgeInsets.only(left: 16, top: 8, bottom: 4),
-                child: FixedTimeline.tileBuilder(
-                  theme: TimelineThemeData(
-                    nodePosition: 0,
-                    color: CupertinoColors.activeBlue.resolveFrom(context),
-                    indicatorTheme: const IndicatorThemeData(size: 10, position: 0.5),
-                    connectorTheme: ConnectorThemeData(
-                      thickness: 1.5,
-                      color: CupertinoColors.separator.resolveFrom(context),
-                    ),
-                  ),
-                  builder: TimelineTileBuilder.connected(
-                    itemCount: displayEntries.length,
-                    contentsBuilder: (context, i) {
-                      final rec = displayEntries[i];
-                      final isPin = rec.isShowTime;
-                      return GestureDetector(
-                        behavior: HitTestBehavior.opaque,
-                        onTap: isPin
-                            ? _pickStartTime
-                            : () => _editTimelineEntry(rec.timelineIndex!),
-                        child: Padding(
-                          padding: const EdgeInsets.only(top: 16, left: 12, bottom: 16),
-                          child: Row(
-                            children: [
-                              Text(
-                                toAmPm(rec.entry.time, fallback: '—'),
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  fontFamily: 'Menlo',
-                                  // Show Time pin uses accent blue; others use secondary label.
-                                  color: isPin
-                                      ? CupertinoColors.activeBlue.resolveFrom(context)
-                                      : CupertinoColors.secondaryLabel.resolveFrom(context),
-                                ),
-                              ),
-                              if (isNextDay(rec.entry.time, _date)) ...[
-                                const SizedBox(width: 4),
-                                const NextDayBadge(),
-                              ],
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  rec.entry.title,
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    color: isPin
-                                        ? CupertinoColors.activeBlue.resolveFrom(context)
-                                        : CupertinoColors.label.resolveFrom(context),
-                                  ),
-                                ),
-                              ),
-                              if (isPin)
-                                Padding(
-                                  padding: const EdgeInsets.only(right: 8),
-                                  child: Icon(
-                                    CupertinoIcons.pencil,
-                                    size: 14,
-                                    color: CupertinoColors.activeBlue.resolveFrom(context),
-                                  ),
-                                )
-                              else
-                                CupertinoButton(
-                                  padding: EdgeInsets.zero,
-                                  minimumSize: const Size(28, 28),
-                                  onPressed: () => _removeTimelineEntry(rec.timelineIndex!),
-                                  child: Icon(
-                                    CupertinoIcons.minus_circle,
-                                    size: 20,
-                                    color: CupertinoColors.systemRed.resolveFrom(context),
-                                  ),
-                                ),
-                              const SizedBox(width: 4),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                    indicatorBuilder: (context, i) {
-                      final isPin = displayEntries[i].isShowTime;
-                      return DotIndicator(
-                        // Show Time pin dot uses accent blue; others use the default blue too,
-                        // but keeping them visually identical is fine — the text colour
-                        // already differentiates pinned vs editable rows.
-                        color: CupertinoColors.activeBlue.resolveFrom(context),
-                        size: isPin ? 12 : 10,
-                      );
-                    },
-                    connectorBuilder: (context, i, type) => SolidLineConnector(
-                      color: CupertinoColors.separator.resolveFrom(context),
-                      thickness: 1.5,
-                    ),
-                  ),
+                padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+                child: RunOfShow(
+                  spans: spans,
+                  eventDate: _date,
+                  onEdit: _editTimelineEntry,
+                  onRemove: _removeTimelineEntry,
+                  onEditShowTime: _pickStartTime,
                 ),
               );
             }),

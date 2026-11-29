@@ -1,213 +1,288 @@
-import 'dart:async';
-import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:tts_bandmate/shared/widgets/status_chip.dart' show NextDayBadge;
-import 'package:timelines_plus/timelines_plus.dart';
+import 'package:tts_bandmate/core/theme/context_colors.dart';
 import 'package:tts_bandmate/features/events/data/models/event_detail.dart';
+import 'package:tts_bandmate/features/events/data/timeline_plan.dart';
 import 'package:tts_bandmate/features/events/widgets/event_sections/section_primitives.dart';
+import 'package:tts_bandmate/features/events/widgets/now_builder.dart';
 import 'package:tts_bandmate/shared/utils/time_format.dart';
+import 'package:tts_bandmate/shared/widgets/status_chip.dart' show NextDayBadge;
 
 // ── Timeline ──────────────────────────────────────────────────────────────────
 
-class TimelineSection extends StatefulWidget {
+/// The event's timeline as a checklist: finished items get a check, each row
+/// shows how long it runs, the current one gets a progress bar and the time
+/// left, and wedding dances show their song under the matching row.
+class TimelineSection extends StatelessWidget {
   const TimelineSection({
     super.key,
     required this.entries,
     required this.eventDate,
     this.showTime,
-    this.eventDateStr,
+    this.endTime,
+    this.dances = const [],
   });
   final List<EventTimelineEntry> entries;
   final DateTime eventDate;
+
+  /// "HH:mm"; pinned in as a "Show Time" row.
   final String? showTime;
-  final String? eventDateStr;
 
-  @override
-  State<TimelineSection> createState() => _TimelineSectionState();
-}
-
-class _TimelineSectionState extends State<TimelineSection> {
-  late Timer _timer;
-  DateTime _now = clock.now();
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
-      setState(() => _now = clock.now());
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer.cancel();
-    super.dispose();
-  }
-
-  List<({bool isShowTime, EventTimelineEntry entry})> _buildRows() {
-    final rows = <({bool isShowTime, EventTimelineEntry entry})>[
-      for (final e in widget.entries) (isShowTime: false, entry: e),
-    ];
-    if (widget.showTime != null && widget.eventDateStr != null) {
-      rows.add((
-        isShowTime: true,
-        entry: EventTimelineEntry(
-            title: 'Show Time',
-            time: '${widget.eventDateStr} ${widget.showTime}'),
-      ));
-    }
-    rows.sort((a, b) {
-      final aTime = a.entry.time;
-      final bTime = b.entry.time;
-      if (aTime == null && bTime == null) return 0;
-      if (aTime == null) return 1;
-      if (bTime == null) return -1;
-      final aDt = DateTime.tryParse(aTime);
-      final bDt = DateTime.tryParse(bTime);
-      if (aDt == null || bDt == null) return aTime.compareTo(bTime);
-      return aDt.compareTo(bDt);
-    });
-    return rows;
-  }
-
-  // Returns the index of the "active" row: the last row whose time <= now,
-  // as long as the next row hasn't started yet (or it's the last row).
-  int _activeIndex(List<({bool isShowTime, EventTimelineEntry entry})> rows) {
-    int active = -1;
-    for (int i = 0; i < rows.length; i++) {
-      final t = rows[i].entry.time;
-      if (t == null) continue;
-      final dt = DateTime.tryParse(t);
-      if (dt != null && !dt.isAfter(_now)) active = i;
-    }
-    return active;
-  }
+  /// "HH:mm"; closes the last row.
+  final String? endTime;
+  final List<WeddingDance> dances;
 
   @override
   Widget build(BuildContext context) {
-    final accentColor = CupertinoColors.activeBlue.resolveFrom(context);
-    final connectorColor = CupertinoColors.separator.resolveFrom(context);
-    final rows = _buildRows();
-    final activeIdx = _activeIndex(rows);
-
-    return SectionCard(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: FixedTimeline.tileBuilder(
-          theme: TimelineThemeData(
-            nodePosition: 0.02,
-            color: accentColor,
-            indicatorTheme: const IndicatorThemeData(size: 10, position: 0.5),
-            connectorTheme:
-                ConnectorThemeData(thickness: 5, color: connectorColor),
-          ),
-          builder: TimelineTileBuilder.connected(
-            itemCount: rows.length,
-            contentsBuilder: (context, i) {
-              final row = rows[i];
-              final isPin = row.isShowTime;
-              final isPast = activeIdx >= 0 && i < activeIdx;
-              final isCurrent = i == activeIdx;
-              final Color labelColor;
-              final Color timeColor;
-              if (isCurrent) {
-                labelColor = accentColor;
-                timeColor = accentColor;
-              } else if (isPast) {
-                labelColor = CupertinoColors.tertiaryLabel.resolveFrom(context);
-                timeColor = CupertinoColors.tertiaryLabel.resolveFrom(context);
-              } else if (isPin) {
-                labelColor = accentColor;
-                timeColor = accentColor;
-              } else {
-                labelColor = CupertinoColors.label.resolveFrom(context);
-                timeColor = CupertinoColors.secondaryLabel.resolveFrom(context);
-              }
-
-              return Padding(
-                padding: const EdgeInsets.only(
-                    top: 10, right: 0, left: 10, bottom: 10),
-                child: Row(
-                  children: [
-                    Text(
-                      toAmPm(row.entry.time, fallback: '—'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        fontFamily: 'Menlo',
-                        color: timeColor,
-                        decoration: isPast ? TextDecoration.lineThrough : null,
-                        decorationColor: timeColor,
-                      ),
+    final spans = buildTimelineSpans(
+      entries: entries,
+      eventDate: eventDate,
+      showTime: showTime,
+      endTime: endTime,
+    );
+    return NowBuilder(builder: (context, now) {
+      final done =
+          spans.where((s) => s.stateAt(now) == SpanState.done).length;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (done > 0)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, bottom: 8),
+              child: Text(
+                '$done of ${spans.length} done',
+                style: TextStyle(fontSize: 13, color: context.secondaryText),
+              ),
+            ),
+          SectionCard(
+            child: Column(
+              children: [
+                for (var i = 0; i < spans.length; i++) ...[
+                  if (i > 0)
+                    Container(
+                      height: 0.5,
+                      margin: const EdgeInsets.only(left: 32),
+                      color: CupertinoColors.separator.resolveFrom(context),
                     ),
-                    if (isNextDay(row.entry.time, widget.eventDate)) ...[
-                      const SizedBox(width: 4),
-                      const NextDayBadge(),
-                    ],
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        row.entry.title,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: (isPin || isCurrent)
-                              ? FontWeight.w600
-                              : FontWeight.w400,
-                          color: labelColor,
-                          decoration:
-                              isPast ? TextDecoration.lineThrough : null,
-                          decorationColor: labelColor,
+                  _TimelineRow(
+                    span: spans[i],
+                    next: nextSpan(spans, now),
+                    now: now,
+                    eventDate: eventDate,
+                    song: _songFor(spans[i]),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    });
+  }
+
+  /// The song of the wedding dance whose name matches [span]'s title.
+  String? _songFor(TimelineSpan span) {
+    final title = span.title.toLowerCase().trim();
+    if (title.isEmpty) return null;
+    for (final d in dances) {
+      final song = d.data?.trim();
+      final name = d.title.toLowerCase().trim();
+      if (song == null || song.isEmpty || name.isEmpty) continue;
+      if (title.contains(name) || name.contains(title)) return song;
+    }
+    return null;
+  }
+}
+
+class _TimelineRow extends StatelessWidget {
+  const _TimelineRow({
+    required this.span,
+    required this.next,
+    required this.now,
+    required this.eventDate,
+    this.song,
+  });
+  final TimelineSpan span;
+  final TimelineSpan? next;
+  final DateTime now;
+  final DateTime eventDate;
+  final String? song;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = span.stateAt(now);
+    final accent = CupertinoColors.activeBlue.resolveFrom(context);
+    final isNow = state == SpanState.now;
+    final isDone = state == SpanState.done;
+
+    final titleColor = isNow
+        ? accent
+        : isDone
+            ? context.secondaryText
+            : span.isShowTime
+                ? accent
+                : context.primaryText;
+    final start = span.start;
+    final range = start == null
+        ? toAmPm(span.rawTime, fallback: '—')
+        : spanRange(start, span.end);
+    final left = (isNow && span.end != null) ? span.end!.difference(now) : null;
+
+    return Semantics(
+      label: [
+        span.title,
+        range,
+        if (isDone) 'done',
+        if (isNow) 'happening now',
+        if (left != null) '${shortDuration(left)} left',
+      ].join(', '),
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 1),
+              child: _StateIcon(state: state, pinned: span.isShowTime),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          span.title,
+                          style: TextStyle(
+                            fontSize: isNow ? 17 : 15,
+                            fontWeight: (isNow || span.isShowTime) && !isDone
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                            color: titleColor,
+                          ),
                         ),
                       ),
-                    ),
-                    if (isCurrent)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: accentColor.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
+                      if (isNextDay(span.rawTime, eventDate)) ...[
+                        const NextDayBadge(),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        range,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: isNow ? FontWeight.w600 : FontWeight.w400,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                          color: isNow ? accent : context.secondaryText,
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (song != null) ...[
+                    const SizedBox(height: 4),
+                    Row(
+                      children: [
+                        Icon(CupertinoIcons.music_note,
+                            size: 14, color: accent),
+                        const SizedBox(width: 4),
+                        Expanded(
                           child: Text(
-                            'NOW',
+                            song!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700,
-                              color: accentColor,
-                              letterSpacing: 0.5,
+                              fontSize: 13,
+                              color: isDone
+                                  ? context.secondaryText
+                                  : context.primaryText,
                             ),
                           ),
                         ),
-                      ),
+                      ],
+                    ),
                   ],
-                ),
-              );
-            },
-            indicatorBuilder: (context, i) {
-              final isPast = activeIdx >= 0 && i < activeIdx;
-              final isCurrent = i == activeIdx;
-              final color = (isPast)
-                  ? CupertinoColors.tertiaryLabel.resolveFrom(context)
-                  : accentColor;
-              return DotIndicator(
-                color: color,
-                size: isCurrent ? 13 : 10,
-                border:
-                    isCurrent ? Border.all(color: accentColor, width: 2) : null,
-              );
-            },
-            connectorBuilder: (context, i, type) {
-              final isPast = activeIdx >= 0 && i < activeIdx;
-              final color = isPast
-                  ? CupertinoColors.tertiaryLabel.resolveFrom(context)
-                  : connectorColor;
-              return SolidLineConnector(color: color, thickness: 1.5);
-            },
-          ),
+                  if (isNow && span.end != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(2),
+                      child: SizedBox(
+                        height: 4,
+                        child: Stack(
+                          children: [
+                            Container(
+                              color: CupertinoColors.systemFill
+                                  .resolveFrom(context),
+                            ),
+                            FractionallySizedBox(
+                              widthFactor: span.progressAt(now),
+                              child: Container(color: accent),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      [
+                        '${shortDuration(left!)} left',
+                        if (next != null) 'then ${next!.title}',
+                      ].join(' · '),
+                      style: TextStyle(
+                          fontSize: 12, color: context.secondaryText),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
+  }
+}
+
+class _StateIcon extends StatelessWidget {
+  const _StateIcon({required this.state, required this.pinned});
+  final SpanState state;
+  final bool pinned;
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = CupertinoColors.activeBlue.resolveFrom(context);
+    switch (state) {
+      case SpanState.done:
+        return Icon(CupertinoIcons.checkmark_circle_fill,
+            size: 20, color: CupertinoColors.systemGreen.resolveFrom(context));
+      case SpanState.now:
+        return Container(
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: accent, width: 2),
+          ),
+          child: Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(shape: BoxShape.circle, color: accent),
+          ),
+        );
+      case SpanState.upcoming:
+        return Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: pinned ? accent : context.secondaryText,
+              width: 2,
+            ),
+          ),
+        );
+    }
   }
 }

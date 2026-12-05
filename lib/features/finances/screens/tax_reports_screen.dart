@@ -89,7 +89,8 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
         SliverToBoxAdapter(child: _exportButton(bandId)),
         ...switch (_kind) {
           FinanceReportKind.payroll => _async(
-              ref.watch(payrollReportProvider(params)), params, _payroll),
+              ref.watch(payrollReportProvider(params)), params,
+              (r) => _payroll(r, bandId)),
           FinanceReportKind.deposits => _async(
               ref.watch(depositsReportProvider(params)), params, _deposits),
           FinanceReportKind.payments => _async(
@@ -231,44 +232,24 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
 
   Future<void> _export(
       BuildContext buttonContext, int bandId, FinanceReportExport export) async {
-    // iPad's share popover needs an anchor: the button.
-    final box = buttonContext.findRenderObject() as RenderBox?;
-    final origin = box == null
-        ? null
-        : box.localToGlobal(Offset.zero) & box.size;
-
     setState(() => _exporting = true);
     try {
-      final file = await ref
-          .read(financesRepositoryProvider)
-          .downloadReportCsv(bandId, export.key, _year);
-      final status =
-          await widget.exportFile(file.bytes, file.filename, origin: origin);
-      if (status != null && mounted) await _alert('Report saved', status);
-    } catch (e) {
-      if (mounted) await _alert('Download failed', ErrorView.friendlyMessage(e));
+      await _downloadAndExport(
+        buttonContext: buttonContext,
+        ref: ref,
+        exportFile: widget.exportFile,
+        bandId: bandId,
+        exportKey: export.key,
+        year: _year,
+      );
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
   }
 
-  Future<void> _alert(String title, String message) => showCupertinoDialog<void>(
-        context: context,
-        builder: (dialogContext) => CupertinoAlertDialog(
-          title: Text(title),
-          content: Text(message),
-          actions: [
-            CupertinoDialogAction(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('OK'),
-            ),
-          ],
-        ),
-      );
-
   // ── Reports ─────────────────────────────────────────────────────────────
 
-  List<Widget> _payroll(PayrollReport r) => [
+  List<Widget> _payroll(PayrollReport r, int bandId) => [
         _Tiles(tiles: [
           ('Paid to people', _money(r.totalPaidOut)),
           ('Band cut', _money(r.bandCut)),
@@ -292,12 +273,23 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
                 ].join(' · '),
                 trailing: _money(p.total),
                 badge: p.meets1099Threshold ? '1099' : null,
+                onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
+                  builder: (_) => PayrollPayeeScreen(
+                    bandId: bandId,
+                    year: _year,
+                    payee: p,
+                    rows: r.rowsFor(p),
+                    necThreshold: r.necThreshold,
+                    exportFile: widget.exportFile,
+                  ),
+                )),
               ),
           ],
         ),
         _Note(
           'Earnings by performance date, split by each booking\'s payout '
-          'configuration. Cancelled and upcoming shows are left out. '
+          'configuration. Cancelled and upcoming shows are left out. Tap a '
+          'person for their gigs. '
           '"1099" marks totals of ${_money(r.necThreshold)} or more, the '
           'IRS 1099-NEC threshold for $_year; ask your accountant who needs '
           'one (band owners and partners usually don\'t).',
@@ -306,21 +298,22 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
 
   List<Widget> _deposits(DepositsReport r) => [
         _Tiles(tiles: [
-          ('Received in $_year', _money(r.total)),
-          ('For $_year shows', _money(r.forThisYear)),
-          ('For ${_year + 1}+ shows', _money(r.forLaterYears)),
-          ('Paid before $_year for $_year shows', _money(r.fromPriorYears)),
+          ('Unearned Dec 31, $_year', _money(r.total)),
+          ('Received in $_year', _money(r.receivedThisYear)),
+          ('Received before $_year', _money(r.receivedEarlier)),
+          ('Unearned Dec 31, ${_year - 1}', _money(r.priorYearEndTotal)),
         ]),
         if (r.forCancelledBookings > 0)
           _Warning('${_money(r.forCancelledBookings)} of these deposits are on '
               'bookings that were later cancelled.'),
         _Section(
           title: 'DEPOSITS',
-          empty: 'No deposits received in $_year.',
+          empty: 'No deposits held for future shows at the end of $_year.',
           children: [for (final p in r.rows) _paymentRow(p)],
         ),
-        const _Note('Payments received before the day of the performance '
-            'they\'re for, by the date they were received.'),
+        _Note('Unearned revenue: deposits received by Dec 31, $_year for '
+            'shows after $_year, whenever they were received. A deposit stays '
+            'on each year-end report until its show year.'),
       ];
 
   List<Widget> _payments(PaymentsReport r) => [
@@ -363,6 +356,156 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
 
   static String _titleCase(String s) =>
       s.isEmpty ? s : s[0].toUpperCase() + s.substring(1).replaceAll('_', ' ');
+}
+
+/// Downloads one CSV export and hands it to [exportFile], reporting the
+/// outcome in a dialog anchored to [buttonContext].
+Future<void> _downloadAndExport({
+  required BuildContext buttonContext,
+  required WidgetRef ref,
+  required ExportReportFile exportFile,
+  required int bandId,
+  required String exportKey,
+  required int year,
+  String? payeeKey,
+}) async {
+  // iPad's share popover needs an anchor: the button.
+  final box = buttonContext.findRenderObject() as RenderBox?;
+  final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+
+  Future<void> alert(String title, String message) => showCupertinoDialog<void>(
+        context: buttonContext,
+        builder: (dialogContext) => CupertinoAlertDialog(
+          title: Text(title),
+          content: Text(message),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+
+  try {
+    final file = await ref
+        .read(financesRepositoryProvider)
+        .downloadReportCsv(bandId, exportKey, year, payeeKey: payeeKey);
+    final status = await exportFile(file.bytes, file.filename, origin: origin);
+    if (status != null && buttonContext.mounted) {
+      await alert('Report saved', status);
+    }
+  } catch (e) {
+    if (buttonContext.mounted) {
+      await alert('Download failed', ErrorView.friendlyMessage(e));
+    }
+  }
+}
+
+// ── One person's payroll ──────────────────────────────────────────────────
+
+/// Every gig [payee] was paid for in [year], with their CSV.
+class PayrollPayeeScreen extends ConsumerStatefulWidget {
+  const PayrollPayeeScreen({
+    super.key,
+    required this.bandId,
+    required this.year,
+    required this.payee,
+    required this.rows,
+    required this.necThreshold,
+    this.exportFile = exportReportFile,
+  });
+
+  final int bandId;
+  final int year;
+  final PayrollPayee payee;
+  final List<PayrollRow> rows;
+  final double necThreshold;
+  final ExportReportFile exportFile;
+
+  @override
+  ConsumerState<PayrollPayeeScreen> createState() => _PayrollPayeeScreenState();
+}
+
+class _PayrollPayeeScreenState extends ConsumerState<PayrollPayeeScreen> {
+  bool _exporting = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.payee;
+    return CupertinoPageScaffold(
+      backgroundColor: CupertinoColors.systemGroupedBackground,
+      navigationBar: CupertinoNavigationBar(
+        middle: Text(p.payee, overflow: TextOverflow.ellipsis),
+        previousPageTitle: 'Payroll',
+      ),
+      child: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+          children: [
+            _Tiles(tiles: [
+              ('Total ${widget.year}', _money(p.total)),
+              ('Gigs', '${p.gigs}'),
+            ]),
+            if (p.meets1099Threshold)
+              _Warning('At or over the ${_money(widget.necThreshold)} '
+                  '1099-NEC threshold for ${widget.year}. Check with your '
+                  'accountant whether ${p.payee} needs a 1099.'),
+            Padding(
+              padding: const EdgeInsets.only(top: 16),
+              child: Builder(
+                builder: (buttonContext) => CupertinoButton.filled(
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  onPressed: _exporting
+                      ? null
+                      : () async {
+                          setState(() => _exporting = true);
+                          try {
+                            await _downloadAndExport(
+                              buttonContext: buttonContext,
+                              ref: ref,
+                              exportFile: widget.exportFile,
+                              bandId: widget.bandId,
+                              exportKey: 'payroll',
+                              year: widget.year,
+                              payeeKey: p.payeeKey,
+                            );
+                          } finally {
+                            if (mounted) setState(() => _exporting = false);
+                          }
+                        },
+                  child: _exporting
+                      ? const CupertinoActivityIndicator(
+                          color: CupertinoColors.white)
+                      : const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(CupertinoIcons.square_arrow_down, size: 20),
+                            SizedBox(width: 8),
+                            Text('Download CSV'),
+                          ],
+                        ),
+                ),
+              ),
+            ),
+            _Section(
+              title: 'GIGS',
+              empty: 'No gigs.',
+              children: [
+                for (final r in widget.rows)
+                  _Row(
+                    title: r.booking,
+                    subtitle: [_date(r.date), if (r.role != null) r.role!]
+                        .join(' · '),
+                    trailing: _money(r.amount),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 // ── Pieces ────────────────────────────────────────────────────────────────
@@ -490,20 +633,24 @@ class _Row extends StatelessWidget {
     required this.subtitle,
     required this.trailing,
     this.badge,
+    this.onTap,
   });
 
   final String title;
   final String subtitle;
   final String trailing;
   final String? badge;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final accent = CupertinoColors.systemOrange.resolveFrom(context);
-    return Semantics(
+    final row = Semantics(
       container: true,
+      button: onTap != null,
       label: [title, subtitle, trailing, if (badge != null) badge].join(', '),
       excludeSemantics: true,
+      onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 56),
         child: Padding(
@@ -557,11 +704,20 @@ class _Row extends StatelessWidget {
                       fontSize: 15,
                       fontWeight: FontWeight.w600,
                       fontFeatures: [FontFeature.tabularFigures()])),
+              if (onTap != null) ...[
+                const SizedBox(width: 6),
+                Icon(CupertinoIcons.chevron_forward,
+                    size: 16, color: context.tertiaryText),
+              ],
             ],
           ),
         ),
       ),
     );
+    return onTap == null
+        ? row
+        : GestureDetector(
+            behavior: HitTestBehavior.opaque, onTap: onTap, child: row);
   }
 }
 

@@ -106,14 +106,19 @@ class FinancesRepository {
 
   /// Downloads one report export as CSV. The filename comes from the
   /// server's Content-Disposition, falling back to `<export>-<year>.csv`.
+  /// [payeeKey] narrows the `payroll` export to one person's gigs.
   Future<({Uint8List bytes, String filename})> downloadReportCsv(
     int bandId,
     String export,
-    int year,
-  ) async {
+    int year, {
+    String? payeeKey,
+  }) async {
     final response = await _dio.get<List<int>>(
       ApiEndpoints.mobileBandFinanceReportCsv(bandId, export),
-      queryParameters: {'year': year.toString()},
+      queryParameters: {
+        'year': year.toString(),
+        if (payeeKey != null) 'payee': payeeKey,
+      },
       options: Options(responseType: ResponseType.bytes),
     );
     final disposition = response.headers.value('content-disposition') ?? '';

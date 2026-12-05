@@ -23,33 +23,38 @@ const _payrollJson = {
     'payee_count': 2,
     'nec_threshold': 2000,
     'payees': [
-      {'payee': 'Alex Rivera', 'user_id': 4, 'type': 'member', 'gigs': 3, 'total': 4800, 'meets_1099_threshold': true},
-      {'payee': 'Sam Sub', 'user_id': null, 'type': 'sub', 'gigs': 1, 'total': 350.5, 'meets_1099_threshold': false},
+      {'payee_key': 'u4', 'payee': 'Alex Rivera', 'user_id': 4, 'type': 'member', 'gigs': 3, 'total': 4800, 'meets_1099_threshold': true},
+      {'payee_key': 'nsam sub', 'payee': 'Sam Sub', 'user_id': null, 'type': 'sub', 'gigs': 1, 'total': 350.5, 'meets_1099_threshold': false},
     ],
   },
-  'rows': [],
+  'rows': [
+    {'payee_key': 'u4', 'date': '2026-04-10', 'booking': 'Spring Gala', 'payee': 'Alex Rivera', 'role': 'Drums', 'amount': 1600},
+    {'payee_key': 'nsam sub', 'date': '2026-04-10', 'booking': 'Spring Gala', 'payee': 'Sam Sub', 'role': null, 'amount': 350.5},
+    {'payee_key': 'u4', 'date': '2026-07-04', 'booking': 'Summer Wedding', 'payee': 'Alex Rivera', 'role': 'Drums', 'amount': 3200},
+  ],
 };
 
 const _depositsJson = {
   'report': 'deposits',
   'year': 2026,
   'summary': {
+    'as_of': '2026-12-31',
     'count': 2,
     'total': 3000,
-    'for_this_year': 1000,
-    'for_later_years': 2000,
+    'received_this_year': 2000,
+    'received_earlier': 1000,
     'for_cancelled_bookings': 500,
-    'from_prior_years': 750,
+    'prior_year_end_total': 1750,
     'by_performance_year': [
-      {'performance_year': 2026, 'count': 1, 'amount': 1000},
       {'performance_year': 2027, 'count': 1, 'amount': 2000},
+      {'performance_year': 2028, 'count': 1, 'amount': 1000},
     ],
   },
   'rows': [
     {
-      'date': '2026-03-02', 'amount': 1000, 'payer': 'Jo Client', 'description': 'Deposit',
+      'date': '2025-03-02', 'amount': 1000, 'payer': 'Jo Client', 'description': 'Deposit',
       'method': 'Check', 'booking_id': 7, 'booking': 'Hartley Wedding', 'booking_status': 'confirmed',
-      'performance_date': '2026-06-05', 'performance_year': 2026, 'days_before': 95,
+      'performance_date': '2028-06-05', 'performance_year': 2028, 'days_before': 1191,
     },
     {
       'date': '2026-11-20', 'amount': 2000, 'payer': null, 'description': 'Deposit',
@@ -79,8 +84,8 @@ class _FakeRepo implements FinancesRepository {
 
   @override
   Future<({Uint8List bytes, String filename})> downloadReportCsv(
-      int bandId, String export, int year) async {
-    downloads.add('$export/$year');
+      int bandId, String export, int year, {String? payeeKey}) async {
+    downloads.add('$export/$year${payeeKey == null ? '' : '/$payeeKey'}');
     return (
       bytes: Uint8List.fromList(utf8.encode('a,b\n1,2\n')),
       filename: 'band-$export-$year.csv',
@@ -150,17 +155,21 @@ void main() {
     });
   });
 
-  testWidgets('deposits tab splits by performance year and marks cancellations',
+  testWidgets('deposits tab shows unearned revenue held at year end',
       (tester) async {
     await withClock(Clock.fixed(december), () async {
       await _pump(tester);
       await tester.tap(find.text('Deposits'));
       await tester.pumpAndSettle();
 
-      expect(find.text('For 2027+ shows'), findsOneWidget);
-      expect(find.text(r'$2,000.00'), findsNWidgets(2)); // tile + row
+      expect(find.text('Unearned Dec 31, 2026'), findsOneWidget);
+      expect(find.text(r'$3,000.00'), findsOneWidget);
+      expect(find.text('Received before 2026'), findsOneWidget);
+      expect(find.text('Unearned Dec 31, 2025'), findsOneWidget);
+      expect(find.text(r'$1,750.00'), findsOneWidget);
       expect(find.text('Hartley Wedding'), findsOneWidget);
-      expect(find.text('Received Mar 2, 2026 · show Jun 5, 2026 · Jo Client'),
+      // Received two years before the report year, still listed.
+      expect(find.text('Received Mar 2, 2025 · show Jun 5, 2028 · Jo Client'),
           findsOneWidget);
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.textContaining(r'$500.00 of these deposits'), findsOneWidget);
@@ -180,6 +189,30 @@ void main() {
 
       expect(repo.downloads, ['payroll_summary/2026']);
       expect(exported, ['band-payroll_summary-2026.csv']);
+    });
+  });
+
+  testWidgets('tapping a payee shows their gigs and downloads their CSV',
+      (tester) async {
+    await withClock(Clock.fixed(december), () async {
+      final exported = <String>[];
+      final repo = await _pump(tester, exported: exported);
+
+      await tester.tap(find.text('Alex Rivera'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PayrollPayeeScreen), findsOneWidget);
+      expect(find.text('Spring Gala'), findsOneWidget);
+      expect(find.text('Summer Wedding'), findsOneWidget);
+      expect(find.text('Apr 10, 2026 · Drums'), findsOneWidget);
+      expect(find.text(r'$3,200.00'), findsOneWidget);
+      expect(find.text('Sam Sub'), findsNothing);
+      expect(find.textContaining('1099-NEC threshold'), findsOneWidget);
+
+      await tester.tap(find.text('Download CSV'));
+      await tester.pumpAndSettle();
+      expect(repo.downloads, ['payroll/2026/u4']);
+      expect(exported, ['band-payroll-2026.csv']);
     });
   });
 
@@ -218,6 +251,11 @@ void main() {
 
     final deposits = DepositsReport.fromJson(_depositsJson);
     expect(deposits.rows.every((r) => r.beforePerformance == true), isTrue);
-    expect(deposits.byPerformanceYear.map((y) => y.performanceYear), [2026, 2027]);
+    expect(deposits.byPerformanceYear.map((y) => y.performanceYear), [2027, 2028]);
+    expect(deposits.receivedEarlier, 1000);
+
+    final payroll = PayrollReport.fromJson(_payrollJson);
+    expect(payroll.rowsFor(payroll.payees.first).map((r) => r.booking),
+        ['Spring Gala', 'Summer Wedding']);
   });
 }

@@ -42,6 +42,7 @@ class FinanceReportExport {
 
 class PayrollPayee {
   const PayrollPayee({
+    required this.payeeKey,
     required this.payee,
     required this.type,
     required this.gigs,
@@ -49,6 +50,9 @@ class PayrollPayee {
     required this.meets1099Threshold,
   });
 
+  /// Stable id for this person within the report; matches [PayrollRow.payeeKey]
+  /// and the CSV endpoint's `payee` filter.
+  final String payeeKey;
   final String payee;
   final String? type;
   final int gigs;
@@ -56,11 +60,39 @@ class PayrollPayee {
   final bool meets1099Threshold;
 
   factory PayrollPayee.fromJson(Map<String, dynamic> json) => PayrollPayee(
+        payeeKey: '${json['payee_key'] ?? json['payee'] ?? ''}',
         payee: json['payee'] as String? ?? '',
         type: _str(json['type']),
         gigs: _int(json['gigs']),
         total: _money(json['total']),
         meets1099Threshold: json['meets_1099_threshold'] == true,
+      );
+}
+
+/// One person's pay for one gig.
+class PayrollRow {
+  const PayrollRow({
+    required this.payeeKey,
+    required this.date,
+    required this.booking,
+    required this.role,
+    required this.amount,
+  });
+
+  final String payeeKey;
+
+  /// Performance date, YYYY-MM-DD.
+  final String date;
+  final String booking;
+  final String? role;
+  final double amount;
+
+  factory PayrollRow.fromJson(Map<String, dynamic> json) => PayrollRow(
+        payeeKey: '${json['payee_key'] ?? ''}',
+        date: json['date'] as String? ?? '',
+        booking: json['booking'] as String? ?? '',
+        role: _str(json['role']),
+        amount: _money(json['amount']),
       );
 }
 
@@ -74,6 +106,7 @@ class PayrollReport {
     required this.bandCut,
     required this.necThreshold,
     required this.payees,
+    this.rows = const [],
   });
 
   final int year;
@@ -87,6 +120,12 @@ class PayrollReport {
   /// Highest total first.
   final List<PayrollPayee> payees;
 
+  /// Every gig for every payee, by performance date.
+  final List<PayrollRow> rows;
+
+  List<PayrollRow> rowsFor(PayrollPayee payee) =>
+      rows.where((r) => r.payeeKey == payee.payeeKey).toList();
+
   factory PayrollReport.fromJson(Map<String, dynamic> json) {
     final s = json['summary'] as Map<String, dynamic>? ?? const {};
     return PayrollReport(
@@ -98,6 +137,7 @@ class PayrollReport {
       bandCut: _money(s['band_cut']),
       necThreshold: _money(s['nec_threshold']),
       payees: _list(s['payees']).map(PayrollPayee.fromJson).toList(),
+      rows: _list(json['rows']).map(PayrollRow.fromJson).toList(),
     );
   }
 }
@@ -172,28 +212,34 @@ class DepositsByYear {
       );
 }
 
+/// Unearned revenue at the end of [year]: deposits received on or before
+/// Dec 31 for performances in later years, whenever they were received.
 class DepositsReport {
   const DepositsReport({
     required this.year,
     required this.count,
     required this.total,
-    required this.forThisYear,
-    required this.forLaterYears,
+    required this.receivedThisYear,
+    required this.receivedEarlier,
     required this.forCancelledBookings,
-    required this.fromPriorYears,
+    required this.priorYearEndTotal,
     required this.byPerformanceYear,
     required this.rows,
   });
 
   final int year;
   final int count;
+
+  /// Unearned at Dec 31 of [year].
   final double total;
-  final double forThisYear;
-  final double forLaterYears;
+  final double receivedThisYear;
+
+  /// Part of [total] received before [year] and still held.
+  final double receivedEarlier;
   final double forCancelledBookings;
 
-  /// Received in earlier years for performances dated in [year].
-  final double fromPriorYears;
+  /// Unearned at Dec 31 of the previous year (the opening balance).
+  final double priorYearEndTotal;
   final List<DepositsByYear> byPerformanceYear;
   final List<ReportPayment> rows;
 
@@ -203,10 +249,10 @@ class DepositsReport {
       year: _int(json['year']),
       count: _int(s['count']),
       total: _money(s['total']),
-      forThisYear: _money(s['for_this_year']),
-      forLaterYears: _money(s['for_later_years']),
+      receivedThisYear: _money(s['received_this_year']),
+      receivedEarlier: _money(s['received_earlier']),
       forCancelledBookings: _money(s['for_cancelled_bookings']),
-      fromPriorYears: _money(s['from_prior_years']),
+      priorYearEndTotal: _money(s['prior_year_end_total']),
       byPerformanceYear:
           _list(s['by_performance_year']).map(DepositsByYear.fromJson).toList(),
       rows: _list(json['rows']).map(ReportPayment.fromJson).toList(),

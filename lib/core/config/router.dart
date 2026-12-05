@@ -46,6 +46,7 @@ import '../../features/songs/screens/song_detail_screen.dart';
 import '../../features/songs/screens/song_form_screen.dart';
 import '../../features/songs/screens/song_list_screen.dart';
 import '../../features/finances/screens/finances_screen.dart';
+import '../../features/finances/screens/tax_reports_screen.dart';
 import '../../features/help/screens/help_article_screen.dart';
 import '../../features/help/screens/help_screen.dart';
 import '../../features/finances/payout_editor/screens/payout_configs_screen.dart';
@@ -424,6 +425,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               ? SetlistEditorSegment.catalog
               : SetlistEditorSegment.setlist,
         ),
+      ),
+      GoRoute(
+        path: '/finances/reports',
+        builder: (_, __) => const TaxReportsScreen(),
       ),
       GoRoute(
         path: '/finances/payout-flow',

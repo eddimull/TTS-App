@@ -19,7 +19,12 @@ pubspec_full="$(sed -n 's/^version: *//p' pubspec.yaml | head -1)"
 pubspec_ver="${pubspec_full%%+*}"
 pubspec_build="${pubspec_full#*+}"
 
-latest_tag="$(gh release list --limit 1 --json tagName -q '.[0].tagName' 2>/dev/null || true)"
+# REST, not `gh release list` (GraphQL), so it also works where only `gh api`
+# is allowed. A published release has been submitted to the stores by
+# release-deploy.yml, so its version counts as taken even before Apple
+# approves it or while it waits for manual release.
+latest_tag="$(gh api 'repos/{owner}/{repo}/releases/latest' --jq .tag_name 2>/dev/null || true)"
+release_ver="${latest_tag#v}"
 
 lookup="$(curl -fsS --max-time 15 "https://itunes.apple.com/lookup?bundleId=${BUNDLE_ID}" 2>/dev/null || true)"
 store_ver="$(printf '%s' "$lookup" | python3 -c 'import sys,json
@@ -29,7 +34,8 @@ except Exception: print("")' 2>/dev/null || true)"
 store_version="${store_ver%% *}"
 store_date="${store_ver#* }"
 
-run_json="$(gh run list --workflow="$WORKFLOW" --branch main --limit 1 --json databaseId,conclusion,headSha,createdAt 2>/dev/null || echo '[]')"
+run_json="$(gh api "repos/{owner}/{repo}/actions/workflows/${WORKFLOW}/runs?branch=main&per_page=1" \
+  --jq '[.workflow_runs[] | {databaseId: .id, conclusion, headSha: .head_sha}]' 2>/dev/null || echo '[]')"
 run_id="$(printf '%s' "$run_json" | python3 -c 'import sys,json; r=json.load(sys.stdin); print(r[0]["databaseId"] if r else "")')"
 run_concl="$(printf '%s' "$run_json" | python3 -c 'import sys,json; r=json.load(sys.stdin); print(r[0]["conclusion"] if r else "")')"
 run_sha="$(printf '%s' "$run_json" | python3 -c 'import sys,json; r=json.load(sys.stdin); print(r[0]["headSha"][:7] if r else "")')"
@@ -50,17 +56,25 @@ if [ -n "$run_id" ]; then
 fi
 echo
 
-# Verdict: pubspec must be strictly greater than the live store version.
-if [ -z "$store_version" ]; then
-  echo "VERDICT: unknown — could not read the App Store version."
+# Verdict: pubspec must be strictly greater than both the live store version
+# and the latest GitHub release (submitted, maybe not yet live).
+taken=""
+for v in "$store_version" "$release_ver"; do
+  [ -n "$v" ] || continue
+  taken="$(printf '%s\n%s\n' "$taken" "$v" | sed '/^$/d' | sort -V | tail -1)"
+done
+if [ -z "$taken" ]; then
+  echo "VERDICT: unknown — could not read the App Store version or the latest release."
   exit 2
 fi
-highest="$(printf '%s\n%s\n' "$pubspec_ver" "$store_version" | sort -V | tail -1)"
-if [ "$pubspec_ver" = "$store_version" ] || [ "$highest" != "$pubspec_ver" ]; then
-  IFS=. read -r maj min pat <<<"$store_version"
+source="the App Store version"
+[ "$taken" = "$release_ver" ] && source="release v${release_ver}"
+highest="$(printf '%s\n%s\n' "$pubspec_ver" "$taken" | sort -V | tail -1)"
+if [ "$pubspec_ver" = "$taken" ] || [ "$highest" != "$pubspec_ver" ]; then
+  IFS=. read -r maj min pat <<<"$taken"
   next="${maj}.${min}.$((pat + 1))"
-  echo "VERDICT: BUMP NEEDED — ${pubspec_ver} is not above the approved ${store_version}."
+  echo "VERDICT: BUMP NEEDED — ${pubspec_ver} is not above ${taken} (${source})."
   echo "         The next push to main will fail at upload. Bump pubspec.yaml to ${next}+$((pubspec_build + 1))."
   exit 1
 fi
-echo "VERDICT: OK — ${pubspec_ver} is above the approved ${store_version}; uploads will be accepted."
+echo "VERDICT: OK — ${pubspec_ver} is above ${taken} (${source}); uploads will be accepted."

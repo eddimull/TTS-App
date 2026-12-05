@@ -44,6 +44,13 @@ class OperationsScreen extends ConsumerWidget {
             trailing: overdueCount > 0 ? _OverduePill(count: overdueCount) : null,
             onTap: () => context.push('/finances'),
           ),
+          if (isOwner)
+            NavRow(
+              title: 'Tax Reports',
+              leading: Icon(CupertinoIcons.doc_chart,
+                  size: 22, color: context.secondaryText),
+              onTap: () => context.push('/finances/reports'),
+            ),
           NavRow(
             title: 'Rehearsals',
             leading: Icon(CupertinoIcons.person_2,

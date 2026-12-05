@@ -69,6 +69,9 @@ PaymentsDue _due({
 }
 
 class _FakeRepo implements FinancesRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   _FakeRepo(this.due);
   final PaymentsDue due;
 

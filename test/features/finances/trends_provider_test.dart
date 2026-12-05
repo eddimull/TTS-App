@@ -9,6 +9,9 @@ import 'package:tts_bandmate/features/finances/providers/finances_provider.dart'
 
 class _FakeRepo implements FinancesRepository {
   @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
   Future<PaymentsDue> fetchDue(int bandId) => throw UnimplementedError();
 
   int calls = 0;

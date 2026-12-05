@@ -141,6 +141,10 @@ class ApiEndpoints {
       '/api/mobile/bands/$bandId/finances/revenue';
   static String mobileBandFinancesTrends(int bandId) =>
       '/api/mobile/bands/$bandId/finances/trends';
+  static String mobileBandFinanceReport(int bandId, String report) =>
+      '/api/mobile/bands/$bandId/finances/reports/$report';
+  static String mobileBandFinanceReportCsv(int bandId, String export) =>
+      '/api/mobile/bands/$bandId/finances/reports/$export/csv';
 
   // Payout flow editor
   static String mobilePayoutFlowConfigs(int bandId) =>

@@ -136,13 +136,27 @@ class _FinancesBodyState extends ConsumerState<_FinancesBody> {
           ),
           CupertinoSliverNavigationBar(
             largeTitle: const Text('Finances'),
-            trailing: CupertinoButton(
-              padding: EdgeInsets.zero,
-              onPressed: () => context.push('/finances/payout-flow'),
-              child: const Icon(
-                CupertinoIcons.slider_horizontal_3,
-                semanticLabel: 'Payout flow editor',
-              ),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (widget.showDueTab)
+                  CupertinoButton(
+                    padding: const EdgeInsets.only(right: 12),
+                    onPressed: () => context.push('/finances/reports'),
+                    child: const Icon(
+                      CupertinoIcons.doc_chart,
+                      semanticLabel: 'Tax reports',
+                    ),
+                  ),
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  onPressed: () => context.push('/finances/payout-flow'),
+                  child: const Icon(
+                    CupertinoIcons.slider_horizontal_3,
+                    semanticLabel: 'Payout flow editor',
+                  ),
+                ),
+              ],
             ),
           ),
           // ── Unpaid / Paid tab switcher ──

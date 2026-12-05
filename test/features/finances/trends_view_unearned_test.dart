@@ -11,6 +11,9 @@ import 'package:tts_bandmate/features/finances/screens/widgets/trends_view.dart'
 
 class _FakeRepo implements FinancesRepository {
   @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
   Future<PaymentsDue> fetchDue(int bandId) => throw UnimplementedError();
 
   @override
@@ -53,6 +56,9 @@ class _FakeRepo implements FinancesRepository {
 /// Simulates an older backend that sends `unearned` (the all-years total)
 /// but does not yet send `unearned_by_year`.
 class _FakeRepoNoYearBreakdown implements FinancesRepository {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
   @override
   Future<PaymentsDue> fetchDue(int bandId) => throw UnimplementedError();
 

@@ -28,6 +28,13 @@ on the App Store (public iTunes lookup for `band.tts.mate`, no credentials),
 the last iOS Build result on `main` (with the rejection line if it failed),
 and a verdict. Exit code 0 = OK, 1 = bump needed, 2 = couldn't tell.
 
+The verdict compares the pubspec version with the higher of the App Store
+version and the **latest GitHub release**. A published release has already
+been submitted to the stores by `release-deploy.yml`, so its version is taken
+even before it goes live, and the releases list works where the iTunes lookup
+is blocked (cloud sessions). To check by hand:
+`gh api repos/eddimull/TTS-App/releases/latest --jq .tag_name`.
+
 Example of the bump-needed case:
 
 ```
@@ -72,8 +79,10 @@ VERDICT: BUMP NEEDED — 1.28.1 is not above the approved 1.28.1.
 
 - The iTunes lookup shows the version **live** on the App Store. A version
   that is approved but held for manual release (`Pending Developer Release`)
-  is not visible to it, and Apple still rejects uploads at or below it. If a
-  rejection happens while the script says OK, that is why — bump anyway.
+  is not visible to it, and Apple still rejects uploads at or below it. The
+  latest-release check covers versions cut by release-please; a version
+  submitted some other way can still slip past. If a rejection happens while
+  the script says OK, that is why — bump anyway.
   Reading that state needs the App Store Connect API key, which only CI has
   (`ASC_API_KEY_ID` / `ASC_ISSUER_ID` / `ASC_API_KEY_BASE64` secrets).
 - Google Play tracks can be dumped with

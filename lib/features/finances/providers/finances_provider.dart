@@ -4,6 +4,7 @@ import 'package:tts_bandmate/shared/providers/selected_band_provider.dart';
 import '../data/finances_repository.dart';
 import '../data/models/band_revenue.dart';
 import '../data/models/finance_booking.dart';
+import '../data/models/finance_report.dart';
 import '../data/models/finance_trends.dart';
 import '../data/models/payments_due.dart';
 
@@ -166,3 +167,17 @@ final trendsProvider =
     AsyncNotifierProvider.family<_TrendsNotifier, FinanceTrends, TrendsParams>(
   (arg) => _TrendsNotifier(arg),
 );
+
+// ── Tax reports (owner-only) ──────────────────────────────────────────────────
+
+final payrollReportProvider = FutureProvider.autoDispose
+    .family<PayrollReport, FinancesParams>((ref, p) =>
+        ref.watch(financesRepositoryProvider).fetchPayrollReport(p.bandId, p.year));
+
+final depositsReportProvider = FutureProvider.autoDispose
+    .family<DepositsReport, FinancesParams>((ref, p) =>
+        ref.watch(financesRepositoryProvider).fetchDepositsReport(p.bandId, p.year));
+
+final paymentsReportProvider = FutureProvider.autoDispose
+    .family<PaymentsReport, FinancesParams>((ref, p) =>
+        ref.watch(financesRepositoryProvider).fetchPaymentsReport(p.bandId, p.year));

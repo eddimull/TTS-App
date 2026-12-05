@@ -1,8 +1,9 @@
+import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:clock/clock.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:tts_bandmate/features/finances/data/finances_repository.dart';
@@ -67,6 +68,9 @@ class _FakeRepo implements FinancesRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 
   final downloads = <String>[];
+  int paymentRowCount = 0;
+  int paymentFetches = 0;
+  Completer<void>? paymentsGate;
 
   @override
   Future<PayrollReport> fetchPayrollReport(int bandId, int year) async =>
@@ -77,8 +81,18 @@ class _FakeRepo implements FinancesRepository {
       DepositsReport.fromJson(_depositsJson);
 
   @override
-  Future<PaymentsReport> fetchPaymentsReport(int bandId, int year) async =>
-      PaymentsReport.fromJson(const {'year': 2026, 'summary': {}, 'rows': []});
+  Future<PaymentsReport> fetchPaymentsReport(int bandId, int year) async {
+    paymentFetches++;
+    await paymentsGate?.future;
+    return PaymentsReport.fromJson({
+      'year': 2026,
+      'summary': {'count': paymentRowCount},
+      'rows': [
+        for (var i = 0; i < paymentRowCount; i++)
+          {'date': '2026-01-01', 'amount': 1, 'booking': 'Gig $i', 'timing': 'after'},
+      ],
+    });
+  }
 
   @override
   Future<({Uint8List bytes, String filename})> downloadReportCsv(
@@ -100,12 +114,13 @@ Future<_FakeRepo> _pump(
   WidgetTester tester, {
   bool owner = true,
   List<String>? exported,
+  _FakeRepo? repository,
 }) async {
   tester.view.physicalSize = const Size(800, 2400);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
 
-  final repo = _FakeRepo();
+  final repo = repository ?? _FakeRepo();
   await tester.pumpWidget(ProviderScope(
     overrides: [
       financesRepositoryProvider.overrideWithValue(repo),
@@ -210,6 +225,55 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.downloads, ['payroll/2026/u4']);
       expect(exported, ['band-payroll-2026.csv']);
+    });
+  });
+
+  testWidgets('payee rows open from the keyboard', (tester) async {
+    await withClock(Clock.fixed(december), () async {
+      await _pump(tester);
+      Focus.of(tester.element(find.text('Alex Rivera'))).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pumpAndSettle();
+
+      expect(find.byType(PayrollPayeeScreen), findsOneWidget);
+    });
+  });
+
+  testWidgets('long ledgers only build the rows on screen', (tester) async {
+    await withClock(Clock.fixed(december), () async {
+      final repo = _FakeRepo()..paymentRowCount = 500;
+      await _pump(tester, repository: repo);
+      await tester.tap(find.text('Payments'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Gig 0'), findsOneWidget);
+      expect(find.text('Gig 499'), findsNothing);
+      await tester.scrollUntilVisible(find.text('Gig 499'), 2000,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text('Gig 499'), findsOneWidget);
+    });
+  });
+
+  testWidgets('pull to refresh waits for the new report', (tester) async {
+    await withClock(Clock.fixed(december), () async {
+      final repo = _FakeRepo();
+      await _pump(tester, repository: repo);
+      await tester.tap(find.text('Payments'));
+      await tester.pumpAndSettle();
+      expect(repo.paymentFetches, 1);
+
+      repo.paymentsGate = Completer<void>();
+      await tester.fling(find.text('Tax year 2026'), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(repo.paymentFetches, 2);
+      // Still waiting on the fetch, so the refresh indicator is still up.
+      expect(find.byType(CupertinoActivityIndicator), findsWidgets);
+
+      repo.paymentsGate!.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(CupertinoActivityIndicator), findsNothing);
     });
   });
 

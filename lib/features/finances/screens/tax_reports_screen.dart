@@ -67,7 +67,7 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
     return CustomScrollView(
       slivers: [
         CupertinoSliverRefreshControl(
-          onRefresh: () async => _invalidate(params),
+          onRefresh: () => _refresh(params),
         ),
         SliverToBoxAdapter(child: _yearStepper()),
         SliverToBoxAdapter(
@@ -112,6 +112,22 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
     }
   }
 
+  /// Refetch the visible report and keep the refresh spinner up until it lands.
+  Future<void> _refresh(FinancesParams params) async {
+    _invalidate(params);
+    try {
+      await switch (_kind) {
+        FinanceReportKind.payroll => ref.read(payrollReportProvider(params).future),
+        FinanceReportKind.deposits =>
+          ref.read(depositsReportProvider(params).future),
+        FinanceReportKind.payments =>
+          ref.read(paymentsReportProvider(params).future),
+      };
+    } catch (_) {
+      // The error state renders in place; nothing more to do here.
+    }
+  }
+
   List<Widget> _async<T>(
     AsyncValue<T> value,
     FinancesParams params,
@@ -135,9 +151,10 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
         ),
       ],
       data: (d) => [
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-          sliver: SliverList(delegate: SliverChildListDelegate(data(d))),
+        for (final sliver in data(d))
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: sliver,
         ),
       ],
     );
@@ -248,83 +265,126 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
   }
 
   // ── Reports ─────────────────────────────────────────────────────────────
+  //
+  // Each builder returns slivers. Ledgers can run to hundreds of rows, so
+  // they go through [_lazySection] and are only built when scrolled into view.
+
+  static Widget _box(Widget child) => SliverToBoxAdapter(child: child);
+
+  List<Widget> _lazySection({
+    required String title,
+    required String empty,
+    required int count,
+    required Widget Function(int) row,
+  }) {
+    return [
+      _box(Padding(
+        padding: const EdgeInsets.only(top: 20, bottom: 6),
+        child: _SectionTitle(title),
+      )),
+      if (count == 0)
+        _box(_Section(title: null, empty: empty, children: const []))
+      else
+        DecoratedSliver(
+          decoration: BoxDecoration(
+            color: CupertinoColors.secondarySystemGroupedBackground
+                .resolveFrom(context),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          sliver: SliverList.separated(
+            itemCount: count,
+            itemBuilder: (_, i) => row(i),
+            separatorBuilder: (context, _) => Container(
+              height: 0.5,
+              margin: const EdgeInsets.only(left: 14),
+              color: CupertinoColors.separator.resolveFrom(context),
+            ),
+          ),
+        ),
+    ];
+  }
 
   List<Widget> _payroll(PayrollReport r, int bandId) => [
-        _Tiles(tiles: [
-          ('Paid to people', _money(r.totalPaidOut)),
+        _box(_Tiles(tiles: [
+          // An estimate from each booking's payout split, not cash recorded
+          // as paid out: the app doesn't track disbursements.
+          ('Payroll (estimated)', _money(r.totalPaidOut)),
           ('Band cut', _money(r.bandCut)),
           ('Gross from gigs', _money(r.gross)),
           ('Gigs', '${r.bookings}'),
-        ]),
+        ])),
         if (r.bookingsWithoutConfig > 0)
-          _Warning(
+          _box(_Warning(
               '${r.bookingsWithoutConfig} gig${r.bookingsWithoutConfig == 1 ? ' has' : 's have'} '
-              'no payout configuration, so ${r.bookingsWithoutConfig == 1 ? 'it isn\'t' : 'they aren\'t'} in payroll.'),
-        _Section(
+              'no payout configuration, so ${r.bookingsWithoutConfig == 1 ? 'it isn\'t' : 'they aren\'t'} in payroll.')),
+        ..._lazySection(
           title: 'PAYEES',
           empty: 'No payroll for performances in $_year.',
-          children: [
-            for (final p in r.payees)
-              _Row(
-                title: p.payee,
-                subtitle: [
-                  if (p.type != null) _titleCase(p.type!),
-                  '${p.gigs} ${p.gigs == 1 ? 'gig' : 'gigs'}',
-                ].join(' · '),
-                trailing: _money(p.total),
-                badge: p.meets1099Threshold ? '1099' : null,
-                onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
-                  builder: (_) => PayrollPayeeScreen(
-                    bandId: bandId,
-                    year: _year,
-                    payee: p,
-                    rows: r.rowsFor(p),
-                    necThreshold: r.necThreshold,
-                    exportFile: widget.exportFile,
-                  ),
-                )),
-              ),
-          ],
+          count: r.payees.length,
+          row: (i) {
+            final p = r.payees[i];
+            return _Row(
+              title: p.payee,
+              subtitle: [
+                if (p.type != null) _titleCase(p.type!),
+                '${p.gigs} ${p.gigs == 1 ? 'gig' : 'gigs'}',
+              ].join(' · '),
+              trailing: _money(p.total),
+              badge: p.meets1099Threshold ? '1099' : null,
+              onTap: () => Navigator.of(context).push(CupertinoPageRoute<void>(
+                builder: (_) => PayrollPayeeScreen(
+                  bandId: bandId,
+                  year: _year,
+                  payee: p,
+                  rows: r.rowsFor(p),
+                  necThreshold: r.necThreshold,
+                  exportFile: widget.exportFile,
+                ),
+              )),
+            );
+          },
         ),
-        _Note(
-          'Earnings by performance date, split by each booking\'s payout '
-          'configuration. Cancelled and upcoming shows are left out. Tap a '
+        _box(_Note(
+          'Estimated earnings by performance date, split by each booking\'s '
+          'payout configuration; the app doesn\'t record when people were '
+          'actually paid. Cancelled and upcoming shows are left out. Tap a '
           'person for their gigs. '
           '"1099" marks totals of ${_money(r.necThreshold)} or more, the '
           'IRS 1099-NEC threshold for $_year; ask your accountant who needs '
           'one (band owners and partners usually don\'t).',
-        ),
+        )),
       ];
 
   List<Widget> _deposits(DepositsReport r) => [
-        _Tiles(tiles: [
+        _box(_Tiles(tiles: [
           ('Received in $_year', _money(r.total)),
           ('Deposits', '${r.count}'),
           ('For $_year shows', _money(r.forThisYear)),
           ('For ${_year + 1}+ shows', _money(r.forLaterYears)),
-        ]),
+        ])),
         if (r.forCancelledBookings > 0)
-          _Warning('${_money(r.forCancelledBookings)} of these deposits are on '
-              'bookings that were later cancelled.'),
-        _Section(
+          _box(_Warning('${_money(r.forCancelledBookings)} of these deposits are on '
+              'bookings that were later cancelled.')),
+        ..._lazySection(
           title: 'DEPOSITS',
           empty: 'No deposits received in $_year.',
-          children: [for (final p in r.rows) _paymentRow(p)],
+          count: r.rows.length,
+          row: (i) => _paymentRow(r.rows[i]),
         ),
-        _Note('Payments received in $_year for shows that hadn\'t happened '
+        _box(_Note('Payments received in $_year for shows that hadn\'t happened '
             'yet, later in $_year or in a later year. Each deposit is only on '
-            'the report for the year it was received.'),
+            'the report for the year it was received.')),
       ];
 
   List<Widget> _payments(PaymentsReport r) => [
-        _Tiles(tiles: [
+        _box(_Tiles(tiles: [
           ('Total received', _money(r.total)),
           ('Payments', '${r.count}'),
           ('Before performance', _money(r.beforePerformance)),
           ('On/after performance', _money(r.onOrAfterPerformance)),
-        ]),
+        ])),
         if (r.byMethod.isNotEmpty)
-          _Section(
+          _box(_Section(
             title: 'BY METHOD',
             empty: '',
             children: [
@@ -335,11 +395,12 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
                   trailing: _money(m.amount),
                 ),
             ],
-          ),
-        _Section(
+          )),
+        ..._lazySection(
           title: 'PAYMENTS',
           empty: 'No payments received in $_year.',
-          children: [for (final p in r.rows) _paymentRow(p)],
+          count: r.rows.length,
+          row: (i) => _paymentRow(r.rows[i]),
         ),
       ];
 
@@ -567,11 +628,32 @@ class _Tiles extends StatelessWidget {
   }
 }
 
+class _SectionTitle extends StatelessWidget {
+  const _SectionTitle(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: Semantics(
+          header: true,
+          child: Text(text,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.5,
+                  color: context.secondaryText)),
+        ),
+      );
+}
+
 class _Section extends StatelessWidget {
   const _Section(
       {required this.title, required this.children, required this.empty});
 
-  final String title;
+  /// Null when the caller draws the title itself.
+  final String? title;
   final List<Widget> children;
   final String empty;
 
@@ -580,20 +662,14 @@ class _Section extends StatelessWidget {
     final background =
         CupertinoColors.secondarySystemGroupedBackground.resolveFrom(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 20),
+      padding: EdgeInsets.only(top: title == null ? 0 : 20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Text(title,
-                style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: context.secondaryText)),
-          ),
-          const SizedBox(height: 6),
+          if (title != null) ...[
+            _SectionTitle(title!),
+            const SizedBox(height: 6),
+          ],
           ClipRRect(
             borderRadius: BorderRadius.circular(12),
             child: Container(
@@ -677,14 +753,16 @@ class _Row extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 6, vertical: 1),
                             decoration: BoxDecoration(
-                              color: accent.withValues(alpha: 0.18),
+                              color: accent.withValues(alpha: 0.22),
                               borderRadius: BorderRadius.circular(6),
                             ),
+                            // Label-colour text: orange on the orange tint
+                            // is too faint to read at this size.
                             child: Text(badge!,
                                 style: TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.w700,
-                                    color: accent)),
+                                    color: context.primaryText)),
                           ),
                         ],
                       ],
@@ -714,10 +792,54 @@ class _Row extends StatelessWidget {
         ),
       ),
     );
-    return onTap == null
-        ? row
-        : GestureDetector(
-            behavior: HitTestBehavior.opaque, onTap: onTap, child: row);
+    return onTap == null ? row : _Tappable(onTap: onTap!, child: row);
+  }
+}
+
+/// Tap, or Tab to it and press Enter/Space: interactive rows have to work
+/// from a keyboard on web and desktop, with a visible focus ring.
+class _Tappable extends StatefulWidget {
+  const _Tappable({required this.onTap, required this.child});
+
+  final VoidCallback onTap;
+  final Widget child;
+
+  @override
+  State<_Tappable> createState() => _TappableState();
+}
+
+class _TappableState extends State<_Tappable> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      mouseCursor: SystemMouseCursors.click,
+      onShowFocusHighlight: (v) => setState(() => _focused = v),
+      actions: {
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: DecoratedBox(
+          position: DecorationPosition.foreground,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: _focused
+                ? Border.all(
+                    color: CupertinoTheme.of(context).primaryColor, width: 2)
+                : null,
+          ),
+          child: widget.child,
+        ),
+      ),
+    );
   }
 }
 

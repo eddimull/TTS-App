@@ -298,22 +298,22 @@ class _TaxReportsScreenState extends ConsumerState<TaxReportsScreen> {
 
   List<Widget> _deposits(DepositsReport r) => [
         _Tiles(tiles: [
-          ('Unearned Dec 31, $_year', _money(r.total)),
-          ('Received in $_year', _money(r.receivedThisYear)),
-          ('Received before $_year', _money(r.receivedEarlier)),
-          ('Unearned Dec 31, ${_year - 1}', _money(r.priorYearEndTotal)),
+          ('Received in $_year', _money(r.total)),
+          ('Deposits', '${r.count}'),
+          ('For $_year shows', _money(r.forThisYear)),
+          ('For ${_year + 1}+ shows', _money(r.forLaterYears)),
         ]),
         if (r.forCancelledBookings > 0)
           _Warning('${_money(r.forCancelledBookings)} of these deposits are on '
               'bookings that were later cancelled.'),
         _Section(
           title: 'DEPOSITS',
-          empty: 'No deposits held for future shows at the end of $_year.',
+          empty: 'No deposits received in $_year.',
           children: [for (final p in r.rows) _paymentRow(p)],
         ),
-        _Note('Unearned revenue: deposits received by Dec 31, $_year for '
-            'shows after $_year, whenever they were received. A deposit stays '
-            'on each year-end report until its show year.'),
+        _Note('Payments received in $_year for shows that hadn\'t happened '
+            'yet, later in $_year or in a later year. Each deposit is only on '
+            'the report for the year it was received.'),
       ];
 
   List<Widget> _payments(PaymentsReport r) => [

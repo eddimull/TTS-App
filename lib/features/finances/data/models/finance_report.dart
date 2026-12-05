@@ -212,34 +212,31 @@ class DepositsByYear {
       );
 }
 
-/// Unearned revenue at the end of [year]: deposits received on or before
-/// Dec 31 for performances in later years, whenever they were received.
+/// Payments received in [year] for shows that hadn't happened yet, whether
+/// later that year or in a later year. Each deposit is only on the report for
+/// the year it was received.
 class DepositsReport {
   const DepositsReport({
     required this.year,
     required this.count,
     required this.total,
-    required this.receivedThisYear,
-    required this.receivedEarlier,
+    required this.forThisYear,
+    required this.forLaterYears,
     required this.forCancelledBookings,
-    required this.priorYearEndTotal,
     required this.byPerformanceYear,
     required this.rows,
   });
 
   final int year;
   final int count;
-
-  /// Unearned at Dec 31 of [year].
   final double total;
-  final double receivedThisYear;
 
-  /// Part of [total] received before [year] and still held.
-  final double receivedEarlier;
+  /// Part of [total] for shows dated in [year].
+  final double forThisYear;
+
+  /// Part of [total] for shows in later years.
+  final double forLaterYears;
   final double forCancelledBookings;
-
-  /// Unearned at Dec 31 of the previous year (the opening balance).
-  final double priorYearEndTotal;
   final List<DepositsByYear> byPerformanceYear;
   final List<ReportPayment> rows;
 
@@ -249,10 +246,9 @@ class DepositsReport {
       year: _int(json['year']),
       count: _int(s['count']),
       total: _money(s['total']),
-      receivedThisYear: _money(s['received_this_year']),
-      receivedEarlier: _money(s['received_earlier']),
+      forThisYear: _money(s['for_this_year']),
+      forLaterYears: _money(s['for_later_years']),
       forCancelledBookings: _money(s['for_cancelled_bookings']),
-      priorYearEndTotal: _money(s['prior_year_end_total']),
       byPerformanceYear:
           _list(s['by_performance_year']).map(DepositsByYear.fromJson).toList(),
       rows: _list(json['rows']).map(ReportPayment.fromJson).toList(),

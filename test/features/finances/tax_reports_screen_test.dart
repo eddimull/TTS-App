@@ -38,23 +38,21 @@ const _depositsJson = {
   'report': 'deposits',
   'year': 2026,
   'summary': {
-    'as_of': '2026-12-31',
     'count': 2,
     'total': 3000,
-    'received_this_year': 2000,
-    'received_earlier': 1000,
+    'for_this_year': 1000,
+    'for_later_years': 2000,
     'for_cancelled_bookings': 500,
-    'prior_year_end_total': 1750,
     'by_performance_year': [
+      {'performance_year': 2026, 'count': 1, 'amount': 1000},
       {'performance_year': 2027, 'count': 1, 'amount': 2000},
-      {'performance_year': 2028, 'count': 1, 'amount': 1000},
     ],
   },
   'rows': [
     {
-      'date': '2025-03-02', 'amount': 1000, 'payer': 'Jo Client', 'description': 'Deposit',
+      'date': '2026-01-15', 'amount': 1000, 'payer': 'Jo Client', 'description': 'Deposit',
       'method': 'Check', 'booking_id': 7, 'booking': 'Hartley Wedding', 'booking_status': 'confirmed',
-      'performance_date': '2028-06-05', 'performance_year': 2028, 'days_before': 1191,
+      'performance_date': '2026-03-14', 'performance_year': 2026, 'days_before': 58,
     },
     {
       'date': '2026-11-20', 'amount': 2000, 'payer': null, 'description': 'Deposit',
@@ -155,21 +153,20 @@ void main() {
     });
   });
 
-  testWidgets('deposits tab shows unearned revenue held at year end',
+  testWidgets('deposits tab shows the year\'s deposits for upcoming shows',
       (tester) async {
     await withClock(Clock.fixed(december), () async {
       await _pump(tester);
       await tester.tap(find.text('Deposits'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Unearned Dec 31, 2026'), findsOneWidget);
+      expect(find.text('Received in 2026'), findsOneWidget);
       expect(find.text(r'$3,000.00'), findsOneWidget);
-      expect(find.text('Received before 2026'), findsOneWidget);
-      expect(find.text('Unearned Dec 31, 2025'), findsOneWidget);
-      expect(find.text(r'$1,750.00'), findsOneWidget);
+      expect(find.text('For 2026 shows'), findsOneWidget);
+      expect(find.text('For 2027+ shows'), findsOneWidget);
       expect(find.text('Hartley Wedding'), findsOneWidget);
-      // Received two years before the report year, still listed.
-      expect(find.text('Received Mar 2, 2025 · show Jun 5, 2028 · Jo Client'),
+      // January deposit for a March show the same year.
+      expect(find.text('Received Jan 15, 2026 · show Mar 14, 2026 · Jo Client'),
           findsOneWidget);
       expect(find.text('Cancelled'), findsOneWidget);
       expect(find.textContaining(r'$500.00 of these deposits'), findsOneWidget);
@@ -251,8 +248,8 @@ void main() {
 
     final deposits = DepositsReport.fromJson(_depositsJson);
     expect(deposits.rows.every((r) => r.beforePerformance == true), isTrue);
-    expect(deposits.byPerformanceYear.map((y) => y.performanceYear), [2027, 2028]);
-    expect(deposits.receivedEarlier, 1000);
+    expect(deposits.byPerformanceYear.map((y) => y.performanceYear), [2026, 2027]);
+    expect(deposits.forLaterYears, 2000);
 
     final payroll = PayrollReport.fromJson(_payrollJson);
     expect(payroll.rowsFor(payroll.payees.first).map((r) => r.booking),

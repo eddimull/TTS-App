@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.33.0](https://github.com/eddimull/TTS-App/compare/v1.32.0...v1.33.0) (2026-12-05)
+
+
+### Features
+
+* **finances:** add tax reports with CSV export ([b9761c6](https://github.com/eddimull/TTS-App/commit/b9761c67a90d1d25dabd9173e6a8e0a47c397160))
+* **finances:** tax reports with CSV export and per-person payroll ([d93912f](https://github.com/eddimull/TTS-App/commit/d93912ffc2be933db8e6fc4172c36f8fe731926f))
+* **finances:** unearned deposits and per-person payroll breakdown ([2b7ea82](https://github.com/eddimull/TTS-App/commit/2b7ea822c2debb2b1f458597ede817024417eb48))
+
+
+### Bug Fixes
+
+* **finances:** deposits tab lists the year's deposits for upcoming shows ([801746e](https://github.com/eddimull/TTS-App/commit/801746ea2749cc1877ec8b519ccf1a5490e83fcd))
+* **finances:** tax reports review fixes ([9c94bb0](https://github.com/eddimull/TTS-App/commit/9c94bb05afb726c772469a0158cec61b327c5638))
+
 ## [1.32.0](https://github.com/eddimull/TTS-App/compare/v1.31.0...v1.32.0) (2026-11-29)
 
 

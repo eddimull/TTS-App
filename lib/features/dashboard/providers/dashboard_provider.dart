@@ -296,8 +296,10 @@ class DashboardNotifier extends AsyncNotifier<DashboardState> {
 
     try {
       final repo = ref.read(dashboardRepositoryProvider);
-      final older =
-          await repo.loadOlderEvents(current.loadedFrom.toIso8601String());
+      // Plain yyyy-MM-dd: the backend accepts only that, and answers anything
+      // else with an empty window, which would end paging back as if history
+      // ran out.
+      final older = await repo.loadOlderEvents(_ymd(current.loadedFrom));
 
       // Merge against the LATEST state, not the pre-await `current` snapshot —
       // a concurrent _loadNewer may have completed while this await was

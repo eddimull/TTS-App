@@ -341,6 +341,21 @@ void main() {
       expect(before.difference(after).inDays, 30);
     }));
 
+    test('sends before_date as yyyy-MM-dd', () => _atPinned(() async {
+      await setUpContainer(_FakeDashboardRepository(
+        initialEvents: const [],
+        olderBatches: [
+          [_event(2, '2026-05-01')],
+        ],
+      ));
+      final notifier = await buildNotifier();
+
+      await notifier.loadOlder();
+
+      // Pinned to 2026-06-15: the initial window starts 30 days back.
+      expect(fakeRepo.requestedBeforeDates, ['2026-05-16']);
+    }));
+
     test('sets hasReachedStart when a fetch returns no events', () => _atPinned(() async {
       await setUpContainer(_FakeDashboardRepository(
         initialEvents: const [],

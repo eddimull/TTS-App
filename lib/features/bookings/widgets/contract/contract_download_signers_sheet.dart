@@ -138,12 +138,14 @@ class _SignerRow extends StatelessWidget {
     final selected = order >= 0;
     final email = (contact.email ?? '').trim();
 
+    // CupertinoButton (not a bare GestureDetector) so keyboard users on
+    // desktop/web can focus and toggle each row.
     return Semantics(
-      button: true,
       selected: selected,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: onTap,
+      child: CupertinoButton(
+        padding: EdgeInsets.zero,
+        minimumSize: Size.zero,
+        onPressed: onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           child: Row(

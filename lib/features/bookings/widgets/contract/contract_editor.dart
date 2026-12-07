@@ -82,9 +82,29 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
       signerIds = picked;
     }
 
-    // Flush pending edits so the PDF has the latest terms.
+    // Flush pending edits so the PDF has the latest terms. save() records a
+    // failure in the provider rather than throwing; don't hand the user a PDF
+    // of the old server-side terms when it does.
     await ref.read(contractEditorProvider(_key).notifier).save();
     if (!mounted) return;
+    if (ref.read(contractEditorProvider(_key)).hasError) {
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (dialogContext) => CupertinoAlertDialog(
+          title: const Text('Download failed'),
+          content: const Text(
+              "Your latest changes couldn't be saved, so the PDF wasn't "
+              'downloaded. Please try again.'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('OK'),
+            ),
+          ],
+        ),
+      );
+      return;
+    }
 
     setState(() => _downloading = true);
     try {

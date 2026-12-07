@@ -45,6 +45,15 @@ class _ReadyEditor extends ContractEditorNotifier {
   Future<void> save({bool force = false}) async {}
 }
 
+/// A save that fails the way the real notifier does: recorded in state.
+class _FailingSaveEditor extends _ReadyEditor {
+  @override
+  Future<void> save({bool force = false}) async {
+    state = AsyncValue<ContractEditorState>.error(
+        Exception('offline'), StackTrace.empty);
+  }
+}
+
 /// Records the download call, then fails so the test never reaches the
 /// platform file/open plugins.
 class _RecordingRepo extends BookingsRepository {
@@ -60,14 +69,15 @@ class _RecordingRepo extends BookingsRepository {
 }
 
 Future<_RecordingRepo> _pumpEditor(
-    WidgetTester tester, List<BookingContact> contacts) async {
+    WidgetTester tester, List<BookingContact> contacts,
+    {ContractEditorNotifier Function()? editor}) async {
   final repo = _RecordingRepo();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         bookingsRepositoryProvider.overrideWithValue(repo),
         contractEditorProvider((bandId: 1, bookingId: 1))
-            .overrideWith(() => _ReadyEditor()),
+            .overrideWith(editor ?? () => _ReadyEditor()),
       ],
       child: CupertinoApp(home: ContractEditor(booking: _detail(contacts))),
     ),
@@ -133,6 +143,17 @@ void main() {
     expect(repo.calls, [<int>[]]);
   });
 
+  testWidgets('a failed save of pending edits stops the download',
+      (tester) async {
+    final repo = await _pumpEditor(tester, const [_alice],
+        editor: () => _FailingSaveEditor());
+
+    await _tapDownloadPdf(tester);
+
+    expect(repo.calls, isEmpty);
+    expect(find.textContaining("couldn't be saved"), findsOneWidget);
+  });
+
   testWidgets('Download is disabled with no signer chosen', (tester) async {
     await tester.pumpWidget(CupertinoApp(
       home: Builder(
@@ -145,6 +166,12 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
+
+    // Rows are buttons, so keyboard users can focus and toggle them.
+    expect(
+        find.ancestor(
+            of: find.text('Bob'), matching: find.byType(CupertinoButton)),
+        findsOneWidget);
 
     await tester.tap(find.text('Alice')); // deselect the default signer
     await tester.pump();

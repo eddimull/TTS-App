@@ -277,7 +277,7 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 _StatTile(
                   label: 'Total',
-                  value: payout.displayAdjustedTotal,
+                  value: payout.displayCalculatedTotal,
                 ),
                 _StatDivider(),
                 _StatTile(
@@ -1872,7 +1872,8 @@ class _AddMemberAdjustmentSheetState extends State<_AddMemberAdjustmentSheet> {
   }) {
     return CupertinoButton(
       padding: EdgeInsets.zero,
-      onPressed: onTap,
+      // No other modal while saving: _save's pop must close this sheet.
+      onPressed: _saving ? null : onTap,
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.all(12),
@@ -1934,7 +1935,8 @@ class _AddMemberAdjustmentSheetState extends State<_AddMemberAdjustmentSheet> {
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
+        // Scrolls when the keyboard, landscape or large text leave too little room.
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -1988,6 +1990,7 @@ class _AddMemberAdjustmentSheetState extends State<_AddMemberAdjustmentSheet> {
               ),
               const SizedBox(height: 8),
               CupertinoTextField(
+                enabled: !_saving,
                 controller: _amountCtrl,
                 placeholder: 'Amount (e.g. 200.00, or -50.00 to deduct)',
                 keyboardType: const TextInputType.numberWithOptions(
@@ -2016,6 +2019,7 @@ class _AddMemberAdjustmentSheetState extends State<_AddMemberAdjustmentSheet> {
               ),
               const SizedBox(height: 8),
               CupertinoTextField(
+                enabled: !_saving,
                 controller: _reasonCtrl,
                 placeholder: 'Reason (optional, e.g. covered piano)',
                 padding: const EdgeInsets.all(12),

@@ -117,4 +117,38 @@ void main() {
     expect(p.adjustmentSources, isEmpty);
     expect(p.adjustmentWarnings, isEmpty);
   });
+
+  test('total includes extra income; gross stays for the gross delta', () {
+    final json = _json();
+    (json['result'] as Map)['total_amount'] = 2050.0;
+
+    final p = BookingPayout.fromJson(json);
+
+    expect(p.displayCalculatedTotal, r'$2,050.00');
+    expect(p.adjustedTotal, 2000.0);
+    expect(p.adjustmentDelta, 0);
+  });
+
+  test('total falls back to the gross without a calculated total', () {
+    expect(BookingPayout.fromJson(_json()).calculatedTotal, 2000.0);
+  });
+
+  test('same-named unlinked people and roster members stay distinct', () {
+    final json = _json();
+    (json['events'] as List)[1] = {
+      'id': 2,
+      'label': 'Sun',
+      'value': '1000.00',
+      'members': [
+        {'id': 30, 'user_id': null, 'roster_member_id': 8, 'name': 'Alex', 'attendance_status': 'attended'},
+        {'id': 31, 'user_id': null, 'roster_member_id': 9, 'name': 'Alex', 'attendance_status': 'attended'},
+        {'id': 32, 'user_id': null, 'name': 'Drum sub', 'attendance_status': 'attended'},
+        {'id': 33, 'user_id': null, 'name': 'Drum sub', 'attendance_status': 'attended'},
+      ],
+    };
+
+    final ids = BookingPayout.fromJson(json).adjustmentRecipients.map((r) => r.eventMemberId);
+
+    expect(ids, containsAll([30, 31, 32, 33]));
+  });
 }

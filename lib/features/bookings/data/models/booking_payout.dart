@@ -209,15 +209,23 @@ class PayoutAdjustment {
 }
 
 class PayoutEventMember {
-  PayoutEventMember({required this.id, this.userId, required this.name, required this.attendanceStatus});
+  PayoutEventMember({
+    required this.id,
+    this.userId,
+    this.rosterMemberId,
+    required this.name,
+    required this.attendanceStatus,
+  });
   final int id;
   final int? userId;
+  final int? rosterMemberId;
   final String name;
   final String attendanceStatus;
 
   factory PayoutEventMember.fromJson(Map<String, dynamic> j) => PayoutEventMember(
         id: (j['id'] as num).toInt(),
         userId: (j['user_id'] as num?)?.toInt(),
+        rosterMemberId: (j['roster_member_id'] as num?)?.toInt(),
         name: j['name'] as String? ?? '',
         attendanceStatus: j['attendance_status'] as String? ?? 'confirmed',
       );
@@ -246,6 +254,7 @@ class BookingPayout {
   BookingPayout({
     required this.basePrice,
     required this.adjustedTotal,
+    double? calculatedTotal,
     required this.bandCut,
     required this.distributable,
     required this.config,
@@ -257,10 +266,14 @@ class BookingPayout {
     this.memberAdjustments = const [],
     this.adjustmentSources = const [],
     this.adjustmentWarnings = const [],
-  });
+  }) : calculatedTotal = calculatedTotal ?? adjustedTotal;
 
   final double basePrice;
   final double adjustedTotal;
+
+  /// The total actually paid out: the gross plus any extra income from
+  /// individual adjustments (e.g. a tip). Falls back to [adjustedTotal].
+  final double calculatedTotal;
   final double bandCut;
   final double distributable;
   final PayoutConfigRef? config;
@@ -287,7 +300,13 @@ class BookingPayout {
     final out = <AdjustmentRecipient>[];
     for (final e in events) {
       for (final m in e.members) {
-        final key = m.userId != null ? 'u${m.userId}' : 'n${m.name}';
+        // Same identity order as the server's payout lines: roster member,
+        // then account, then the event member itself (an unlinked sub).
+        final key = m.rosterMemberId != null
+            ? 'r${m.rosterMemberId}'
+            : m.userId != null
+                ? 'u${m.userId}'
+                : 'e${m.id}';
         if (m.name.isEmpty || !seen.add(key)) continue;
         out.add(AdjustmentRecipient(eventMemberId: m.id, name: m.name));
       }
@@ -299,6 +318,7 @@ class BookingPayout {
   bool get hasAdjustments => adjustments.isNotEmpty;
   String get displayBasePrice => _money(basePrice);
   String get displayAdjustedTotal => _money(adjustedTotal);
+  String get displayCalculatedTotal => _money(calculatedTotal);
   String get displayBandCut => _money(bandCut);
   String get displayDistributable => _money(distributable);
 
@@ -341,6 +361,7 @@ class BookingPayout {
     return BookingPayout(
       basePrice: _toDouble(payout['base_amount']),
       adjustedTotal: _toDouble(payout['adjusted_amount']),
+      calculatedTotal: result?['total_amount'] != null ? _toDouble(result!['total_amount']) : null,
       bandCut: _toDouble(result?['band_cut']),
       distributable: _toDouble(result?['distributable_amount']),
       config: json['config'] is Map

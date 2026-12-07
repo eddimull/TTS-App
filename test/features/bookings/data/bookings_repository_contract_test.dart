@@ -100,6 +100,36 @@ void main() {
       expect(bytes[0], 0x25);
     });
 
+    test('downloadContractPdf sends no signer_ids by default', () async {
+      late RequestOptions captured;
+      final dio = Dio(BaseOptions(baseUrl: 'http://test'));
+      dio.httpClientAdapter = _StubAdapter((opts) {
+        captured = opts;
+        return ResponseBody.fromBytes([0x25], 200);
+      });
+
+      await BookingsRepository(dio).downloadContractPdf(1, 7);
+
+      expect(captured.uri.query, isEmpty);
+    });
+
+    test('downloadContractPdf sends chosen signers in order', () async {
+      late RequestOptions captured;
+      final dio = Dio(BaseOptions(baseUrl: 'http://test'));
+      dio.httpClientAdapter = _StubAdapter((opts) {
+        captured = opts;
+        return ResponseBody.fromBytes([0x25], 200);
+      });
+
+      await BookingsRepository(dio)
+          .downloadContractPdf(1, 7, signerIds: [5, 3]);
+
+      expect(captured.uri.path,
+          '/api/mobile/bands/1/bookings/7/contract/download');
+      expect(Uri.decodeQueryComponent(captured.uri.query),
+          'signer_ids[]=5&signer_ids[]=3');
+    });
+
     test('fetchContractViewUrl returns url string', () async {
       final dio = Dio(BaseOptions(baseUrl: 'http://test'));
       dio.httpClientAdapter = _StubAdapter((opts) {

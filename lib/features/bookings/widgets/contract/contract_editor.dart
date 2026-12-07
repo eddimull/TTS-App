@@ -8,6 +8,7 @@ import '../../data/bookings_repository.dart';
 import '../../data/models/booking_detail.dart';
 import '../../providers/contract_editor_provider.dart';
 import '../../services/contract_download.dart';
+import 'contract_download_signers_sheet.dart';
 import 'contract_fixed_header.dart';
 import 'contract_send_sheet.dart';
 import 'contract_signature_block.dart';
@@ -70,6 +71,21 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
   }
 
   Future<void> _download() async {
+    // With several contacts, ask who signs so the draft PDF carries their
+    // signature blocks; otherwise the server names the only contact.
+    var signerIds = const <int>[];
+    final contacts = widget.booking.contacts;
+    if (contacts.length > 1) {
+      final picked =
+          await showContractDownloadSignersSheet(context, contacts: contacts);
+      if (picked == null || !mounted) return;
+      signerIds = picked;
+    }
+
+    // Flush pending edits so the PDF has the latest terms.
+    await ref.read(contractEditorProvider(_key).notifier).save();
+    if (!mounted) return;
+
     setState(() => _downloading = true);
     try {
       await downloadAndOpenContractPdf(
@@ -77,6 +93,7 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
         ref: ref,
         bandId: _key.bandId,
         bookingId: _key.bookingId,
+        signerIds: signerIds,
       );
     } finally {
       if (mounted) setState(() => _downloading = false);

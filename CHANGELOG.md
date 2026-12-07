@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.33.0](https://github.com/eddimull/TTS-App/compare/v1.32.0...v1.33.0) (2026-12-07)
+
+
+### Features
+
+* **finances:** add tax reports with CSV export ([b9761c6](https://github.com/eddimull/TTS-App/commit/b9761c67a90d1d25dabd9173e6a8e0a47c397160))
+* **finances:** tax reports with CSV export and per-person payroll ([d93912f](https://github.com/eddimull/TTS-App/commit/d93912ffc2be933db8e6fc4172c36f8fe731926f))
+* **finances:** unearned deposits and per-person payroll breakdown ([2b7ea82](https://github.com/eddimull/TTS-App/commit/2b7ea822c2debb2b1f458597ede817024417eb48))
+* individual payout adjustments on the booking payout screen ([457d181](https://github.com/eddimull/TTS-App/commit/457d18100cbae8d39b68a1c1d0f0f35beab9de0b))
+* individual payout adjustments on the booking payout screen ([cf59ed7](https://github.com/eddimull/TTS-App/commit/cf59ed704ac1d4b533e429c3971b638e247cb7e0))
+
+
+### Bug Fixes
+
+* **dashboard:** send load-older before_date as yyyy-MM-dd ([d947741](https://github.com/eddimull/TTS-App/commit/d947741957d9e282183e874337595052347cc0a7))
+* **finances:** deposits tab lists the year's deposits for upcoming shows ([801746e](https://github.com/eddimull/TTS-App/commit/801746ea2749cc1877ec8b519ccf1a5490e83fcd))
+* **finances:** tax reports review fixes ([9c94bb0](https://github.com/eddimull/TTS-App/commit/9c94bb05afb726c772469a0158cec61b327c5638))
+* individual adjustments review follow-ups ([1aef659](https://github.com/eddimull/TTS-App/commit/1aef659f4d7a4b7d553d930d6a8317bd3c45682b))
+
 ## [1.32.0](https://github.com/eddimull/TTS-App/compare/v1.31.0...v1.32.0) (2026-11-29)
 
 

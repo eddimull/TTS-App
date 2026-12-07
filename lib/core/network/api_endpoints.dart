@@ -69,6 +69,10 @@ class ApiEndpoints {
       '/api/mobile/bands/$bandId/bookings/$bookingId/payout/adjustments';
   static String mobileBookingPayoutAdjustment(int bandId, int bookingId, int adjustmentId) =>
       '/api/mobile/bands/$bandId/bookings/$bookingId/payout/adjustments/$adjustmentId';
+  static String mobileBookingPayoutMemberAdjustments(int bandId, int bookingId) =>
+      '/api/mobile/bands/$bandId/bookings/$bookingId/payout/member-adjustments';
+  static String mobileBookingPayoutMemberAdjustment(int bandId, int bookingId, int adjustmentId) =>
+      '/api/mobile/bands/$bandId/bookings/$bookingId/payout/member-adjustments/$adjustmentId';
   static String mobileBookingPayoutConfiguration(int bandId, int bookingId) =>
       '/api/mobile/bands/$bandId/bookings/$bookingId/payout/configuration';
   static String mobileEventMemberAttendance(int bandId, int bookingId, int eventId, int memberId) =>

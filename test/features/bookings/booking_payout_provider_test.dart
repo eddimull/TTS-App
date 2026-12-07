@@ -22,6 +22,8 @@ class _FakeRepo extends BookingsRepository {
   Map<String, dynamic>? lastAdjustmentBody;
   int? lastDeletedAdjustmentId;
   int? lastSwitchedConfigId;
+  Map<String, dynamic>? lastMemberAdjustmentBody;
+  int? lastDeletedMemberAdjustmentId;
 
   BookingPayout _payout() => BookingPayout.fromJson({
         'payout': {'id': 1, 'base_amount': '100.00', 'adjusted_amount': '100.00', 'payout_config_id': 1},
@@ -54,6 +56,16 @@ class _FakeRepo extends BookingsRepository {
   @override
   Future<void> updatePayoutConfiguration(int bandId, int bookingId, int configId) async {
     lastSwitchedConfigId = configId;
+  }
+
+  @override
+  Future<void> addMemberPayoutAdjustment(int bandId, int bookingId, Map<String, dynamic> body) async {
+    lastMemberAdjustmentBody = body;
+  }
+
+  @override
+  Future<void> deleteMemberPayoutAdjustment(int bandId, int bookingId, int adjustmentId) async {
+    lastDeletedMemberAdjustmentId = adjustmentId;
   }
 }
 
@@ -164,6 +176,56 @@ void main() {
     await c.read(bookingPayoutProvider(key).future);
     await c.read(bookingPayoutProvider(key).notifier).deleteAdjustment(42);
     expect(repo.lastDeletedAdjustmentId, 42);
+    expect(repo.fetchCount, 2);
+  });
+
+  test('addMemberAdjustment sends the person, amount and payout-group source', () async {
+    final repo = _FakeRepo();
+    final c = makeContainer(repo);
+    await c.read(bookingPayoutProvider(key).future);
+    await c.read(bookingPayoutProvider(key).notifier).addMemberAdjustment(
+          eventMemberId: 9,
+          amount: 200.0,
+          source: AdjustmentSource(
+            source: AdjustmentSource.payoutGroup,
+            nodeId: 'performers',
+            label: 'Performers',
+          ),
+          reason: 'Covered piano',
+        );
+    expect(repo.lastMemberAdjustmentBody, {
+      'event_member_id': 9,
+      'amount': 200.0,
+      'source': 'payout_group',
+      'source_node_id': 'performers',
+      'reason': 'Covered piano',
+    });
+    expect(repo.fetchCount, 2);
+  });
+
+  test('addMemberAdjustment omits node id and empty reason when not given', () async {
+    final repo = _FakeRepo();
+    final c = makeContainer(repo);
+    await c.read(bookingPayoutProvider(key).future);
+    await c.read(bookingPayoutProvider(key).notifier).addMemberAdjustment(
+          eventMemberId: 9,
+          amount: 50.0,
+          source: AdjustmentSource(source: AdjustmentSource.extraIncome, label: 'Extra income'),
+          reason: '',
+        );
+    expect(repo.lastMemberAdjustmentBody, {
+      'event_member_id': 9,
+      'amount': 50.0,
+      'source': 'extra_income',
+    });
+  });
+
+  test('deleteMemberAdjustment calls repo then re-fetches', () async {
+    final repo = _FakeRepo();
+    final c = makeContainer(repo);
+    await c.read(bookingPayoutProvider(key).future);
+    await c.read(bookingPayoutProvider(key).notifier).deleteMemberAdjustment(13);
+    expect(repo.lastDeletedMemberAdjustmentId, 13);
     expect(repo.fetchCount, 2);
   });
 

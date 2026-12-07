@@ -453,6 +453,16 @@ class BookingsRepository {
     await _dio.delete(ApiEndpoints.mobileBookingPayoutAdjustment(bandId, bookingId, adjustmentId));
   }
 
+  /// Add an individual (per-person) payout adjustment to a booking.
+  Future<void> addMemberPayoutAdjustment(int bandId, int bookingId, Map<String, dynamic> body) async {
+    await _dio.post(ApiEndpoints.mobileBookingPayoutMemberAdjustments(bandId, bookingId), data: body);
+  }
+
+  /// Delete an individual payout adjustment from a booking.
+  Future<void> deleteMemberPayoutAdjustment(int bandId, int bookingId, int adjustmentId) async {
+    await _dio.delete(ApiEndpoints.mobileBookingPayoutMemberAdjustment(bandId, bookingId, adjustmentId));
+  }
+
   /// Set the active payout configuration for a booking.
   Future<void> updatePayoutConfiguration(int bandId, int bookingId, int configId) async {
     await _dio.put(ApiEndpoints.mobileBookingPayoutConfiguration(bandId, bookingId),

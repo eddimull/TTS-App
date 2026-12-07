@@ -87,6 +87,51 @@ class BookingPayoutNotifier extends AsyncNotifier<BookingPayout> {
     await _refresh();
   }
 
+  Future<void> addMemberAdjustment({
+    required int eventMemberId,
+    required double amount,
+    required AdjustmentSource source,
+    String? reason,
+  }) async {
+    // ignore: invalid_use_of_internal_member
+    state = const AsyncLoading<BookingPayout>().copyWithPrevious(state);
+    try {
+      await ref.read(bookingsRepositoryProvider).addMemberPayoutAdjustment(
+        _key.bandId,
+        _key.bookingId,
+        {
+          'event_member_id': eventMemberId,
+          'amount': amount,
+          'source': source.source,
+          if (source.nodeId != null) 'source_node_id': source.nodeId,
+          if (reason != null && reason.isNotEmpty) 'reason': reason,
+        },
+      );
+    } catch (e, st) {
+      // ignore: invalid_use_of_internal_member
+      state = AsyncValue<BookingPayout>.error(e, st).copyWithPrevious(state);
+      rethrow;
+    }
+    await _refresh();
+  }
+
+  Future<void> deleteMemberAdjustment(int adjustmentId) async {
+    // ignore: invalid_use_of_internal_member
+    state = const AsyncLoading<BookingPayout>().copyWithPrevious(state);
+    try {
+      await ref.read(bookingsRepositoryProvider).deleteMemberPayoutAdjustment(
+            _key.bandId,
+            _key.bookingId,
+            adjustmentId,
+          );
+    } catch (e, st) {
+      // ignore: invalid_use_of_internal_member
+      state = AsyncValue<BookingPayout>.error(e, st).copyWithPrevious(state);
+      rethrow;
+    }
+    await _refresh();
+  }
+
   Future<void> switchConfig(int configId) async {
     // ignore: invalid_use_of_internal_member
     state = const AsyncLoading<BookingPayout>().copyWithPrevious(state);

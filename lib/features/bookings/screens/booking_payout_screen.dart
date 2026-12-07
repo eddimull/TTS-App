@@ -88,6 +88,14 @@ class BookingPayoutScreen extends ConsumerWidget {
           notes: notes,
         );
 
+    Future<void> onDeleteMemberAdjustment(int id) async {
+      try {
+        await notifier.deleteMemberAdjustment(id);
+      } catch (e) {
+        if (context.mounted) await showMutationError(e);
+      }
+    }
+
     return CupertinoPageScaffold(
       navigationBar: const CupertinoNavigationBar(
         middle: Text('Payout'),
@@ -107,6 +115,10 @@ class BookingPayoutScreen extends ConsumerWidget {
                 onSetAttendance: onSetAttendance,
                 onDelete: onDelete,
                 onAdd: onAdd,
+                // addMemberAdjustment rethrows so the add sheet can show its
+                // own error dialog, like onAdd above.
+                onAddMemberAdjustment: notifier.addMemberAdjustment,
+                onDeleteMemberAdjustment: onDeleteMemberAdjustment,
               )
             : payoutAsync.hasError
                 ? ErrorView(message: ErrorView.friendlyMessage(payoutAsync.error!))
@@ -128,6 +140,8 @@ class _PayoutBody extends StatelessWidget {
     required this.onSetAttendance,
     required this.onDelete,
     required this.onAdd,
+    required this.onAddMemberAdjustment,
+    required this.onDeleteMemberAdjustment,
   });
 
   final BookingPayout payout;
@@ -145,6 +159,8 @@ class _PayoutBody extends StatelessWidget {
     required String description,
     String? notes,
   }) onAdd;
+  final AddMemberAdjustment onAddMemberAdjustment;
+  final Future<void> Function(int id) onDeleteMemberAdjustment;
 
   @override
   Widget build(BuildContext context) {
@@ -179,12 +195,21 @@ class _PayoutBody extends StatelessWidget {
             ),
           ),
 
-        // 5. Adjustments
+        // 5. Adjustments (to the gross)
         SliverToBoxAdapter(
           child: _AdjustmentsSection(
             adjustments: payout.adjustments,
             onDelete: onDelete,
             onAdd: onAdd,
+          ),
+        ),
+
+        // 6. Individual adjustments (to one person's pay)
+        SliverToBoxAdapter(
+          child: _MemberAdjustmentsSection(
+            payout: payout,
+            onAdd: onAddMemberAdjustment,
+            onDelete: onDeleteMemberAdjustment,
           ),
         ),
 
@@ -252,7 +277,7 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 _StatTile(
                   label: 'Total',
-                  value: payout.displayAdjustedTotal,
+                  value: payout.displayCalculatedTotal,
                 ),
                 _StatDivider(),
                 _StatTile(
@@ -721,6 +746,31 @@ class _MemberRow extends StatelessWidget {
                     ],
                   ],
                 ),
+                for (final adj in member.adjustments)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      [
+                        adj.displayAmount,
+                        if (adj.reason != null && adj.reason!.isNotEmpty) adj.reason!,
+                        'from ${adj.sourceLabel}',
+                      ].join('  ·  '),
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: adj.amount < 0
+                            ? CupertinoColors.systemRed.resolveFrom(context)
+                            : CupertinoColors.systemGreen.resolveFrom(context),
+                      ),
+                    ),
+                  ),
+                if (member.adjustmentDeduction != 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Text(
+                      '${member.displayAdjustmentDeduction} toward individual adjustments',
+                      style: TextStyle(fontSize: 12, color: context.secondaryText),
+                    ),
+                  ),
                 if (member.role != null || member.attendanceLabel != null) ...[
                   const SizedBox(height: 2),
                   Row(
@@ -1450,6 +1500,530 @@ class _AddAdjustmentSheetState extends State<_AddAdjustmentSheet> {
                 padding: const EdgeInsets.all(12),
                 minLines: 2,
                 maxLines: 4,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ── 6. Individual adjustments ─────────────────────────────────────────────────
+
+typedef AddMemberAdjustment = Future<void> Function({
+  required int eventMemberId,
+  required double amount,
+  required AdjustmentSource source,
+  String? reason,
+});
+
+class _MemberAdjustmentsSection extends StatelessWidget {
+  const _MemberAdjustmentsSection({
+    required this.payout,
+    required this.onAdd,
+    required this.onDelete,
+  });
+
+  final BookingPayout payout;
+  final AddMemberAdjustment onAdd;
+  final Future<void> Function(int id) onDelete;
+
+  void _showAddSheet(BuildContext context) {
+    showCupertinoModalPopup<void>(
+      context: context,
+      builder: (_) => _AddMemberAdjustmentSheet(
+        recipients: payout.adjustmentRecipients,
+        sources: payout.adjustmentSources,
+        onSaved: onAdd,
+      ),
+    );
+  }
+
+  Future<void> _confirmDelete(
+    BuildContext context,
+    MemberPayoutAdjustment adjustment,
+  ) async {
+    final confirmed = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (dialogContext) => CupertinoAlertDialog(
+        title: const Text('Delete Adjustment'),
+        content: Text(
+          'Remove ${adjustment.displayAmount} for ${adjustment.recipientName}?',
+        ),
+        actions: [
+          CupertinoDialogAction(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancel'),
+          ),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await onDelete(adjustment.id);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final adjustments = payout.memberAdjustments;
+    final canAdd = payout.adjustmentRecipients.isNotEmpty &&
+        payout.adjustmentSources.isNotEmpty;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Individual Adjustments',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: context.secondaryText,
+                  letterSpacing: 0.4,
+                ),
+              ),
+              if (canAdd)
+                CupertinoButton(
+                  padding: EdgeInsets.zero,
+                  minimumSize: Size.zero,
+                  onPressed: () => _showAddSheet(context),
+                  child: Row(
+                    children: [
+                      Icon(
+                        CupertinoIcons.plus_circle,
+                        size: 16,
+                        color: CupertinoColors.activeBlue.resolveFrom(context),
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        'Add',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: CupertinoColors.activeBlue.resolveFrom(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Extra pay for one person, such as a tip or covering a second part.',
+            style: TextStyle(fontSize: 12, color: context.secondaryText),
+          ),
+          const SizedBox(height: 8),
+          for (final warning in payout.adjustmentWarnings)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(
+                    CupertinoIcons.exclamationmark_triangle_fill,
+                    size: 14,
+                    color: CupertinoColors.systemOrange.resolveFrom(context),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(warning, style: const TextStyle(fontSize: 13)),
+                  ),
+                ],
+              ),
+            ),
+          if (adjustments.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Center(
+                child: Text(
+                  'No individual adjustments',
+                  style: TextStyle(fontSize: 14, color: context.secondaryText),
+                ),
+              ),
+            )
+          else
+            Container(
+              decoration: BoxDecoration(
+                color: CupertinoColors.tertiarySystemBackground.resolveFrom(context),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                children: List.generate(adjustments.length, (i) {
+                  final adj = adjustments[i];
+                  return _MemberAdjustmentRow(
+                    adjustment: adj,
+                    showDivider: i < adjustments.length - 1,
+                    onDelete: () => _confirmDelete(context, adj),
+                  );
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MemberAdjustmentRow extends StatelessWidget {
+  const _MemberAdjustmentRow({
+    required this.adjustment,
+    required this.showDivider,
+    required this.onDelete,
+  });
+
+  final MemberPayoutAdjustment adjustment;
+  final bool showDivider;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final detail = [
+      if (adjustment.reason != null && adjustment.reason!.isNotEmpty) adjustment.reason!,
+      'From ${adjustment.sourceLabel}',
+      if (adjustment.createdBy != null) 'Added by ${adjustment.createdBy}',
+    ].join('  ·  ');
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        border: showDivider
+            ? Border(
+                bottom: BorderSide(
+                  color: CupertinoColors.separator.resolveFrom(context),
+                  width: 0.5,
+                ),
+              )
+            : null,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(adjustment.recipientName, style: const TextStyle(fontSize: 15)),
+                const SizedBox(height: 2),
+                Text(
+                  detail,
+                  style: TextStyle(fontSize: 13, color: context.secondaryText),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            adjustment.displayAmount,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w500,
+              color: adjustment.amount < 0
+                  ? CupertinoColors.systemRed.resolveFrom(context)
+                  : CupertinoColors.systemGreen.resolveFrom(context),
+            ),
+          ),
+          const SizedBox(width: 8),
+          CupertinoButton(
+            padding: EdgeInsets.zero,
+            minimumSize: Size.zero,
+            onPressed: onDelete,
+            child: Icon(
+              CupertinoIcons.trash,
+              size: 18,
+              color: CupertinoColors.systemRed.resolveFrom(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddMemberAdjustmentSheet extends StatefulWidget {
+  const _AddMemberAdjustmentSheet({
+    required this.recipients,
+    required this.sources,
+    required this.onSaved,
+  });
+
+  final List<AdjustmentRecipient> recipients;
+  final List<AdjustmentSource> sources;
+  final AddMemberAdjustment onSaved;
+
+  @override
+  State<_AddMemberAdjustmentSheet> createState() =>
+      _AddMemberAdjustmentSheetState();
+}
+
+class _AddMemberAdjustmentSheetState extends State<_AddMemberAdjustmentSheet> {
+  final _amountCtrl = TextEditingController();
+  final _reasonCtrl = TextEditingController();
+  AdjustmentRecipient? _recipient;
+  AdjustmentSource? _source;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _amountCtrl.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _amountCtrl.dispose();
+    _reasonCtrl.dispose();
+    super.dispose();
+  }
+
+  double? get _amount {
+    final v = double.tryParse(_amountCtrl.text.trim());
+    return (v == null || v == 0) ? null : v;
+  }
+
+  bool get _canSave => _recipient != null && _source != null && _amount != null;
+
+  Future<void> _pick<T>({
+    required String title,
+    required List<T> options,
+    required String Function(T) label,
+    String? Function(T)? subtitle,
+    required void Function(T) onPicked,
+  }) async {
+    final picked = await showCupertinoModalPopup<T>(
+      context: context,
+      builder: (sheetContext) => CupertinoActionSheet(
+        title: Text(title),
+        actions: [
+          for (final o in options)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(sheetContext, o),
+              child: Column(
+                children: [
+                  Text(label(o)),
+                  if (subtitle?.call(o) case final sub? when sub.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        sub,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: context.secondaryText),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(sheetContext),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
+    if (picked != null && mounted) setState(() => onPicked(picked));
+  }
+
+  Future<void> _save() async {
+    if (!_canSave) return;
+    setState(() => _saving = true);
+    try {
+      final reason = _reasonCtrl.text.trim();
+      await widget.onSaved(
+        eventMemberId: _recipient!.eventMemberId,
+        amount: _amount!,
+        source: _source!,
+        reason: reason.isEmpty ? null : reason,
+      );
+      if (mounted) Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showCupertinoDialog<void>(
+          context: context,
+          builder: (dialogContext) => CupertinoAlertDialog(
+            title: const Text('Something went wrong'),
+            content: Text(ErrorView.friendlyMessage(e)),
+            actions: [
+              CupertinoDialogAction(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _pickerRow({
+    required String label,
+    required String? value,
+    required String placeholder,
+    String? hint,
+    required VoidCallback onTap,
+  }) {
+    return CupertinoButton(
+      padding: EdgeInsets.zero,
+      // No other modal while saving: _save's pop must close this sheet.
+      onPressed: _saving ? null : onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          border: Border.all(
+            color: CupertinoColors.systemGrey4.resolveFrom(context),
+            width: 0.5,
+          ),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(fontSize: 12, color: context.secondaryText),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    value ?? placeholder,
+                    style: TextStyle(
+                      fontSize: 16,
+                      color: value == null
+                          ? CupertinoColors.placeholderText.resolveFrom(context)
+                          : CupertinoColors.label.resolveFrom(context),
+                    ),
+                  ),
+                  if (hint != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      hint,
+                      style: TextStyle(fontSize: 12, color: context.secondaryText),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            Icon(
+              CupertinoIcons.chevron_down,
+              size: 16,
+              color: context.secondaryText,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      decoration: BoxDecoration(
+        color: CupertinoColors.systemBackground.resolveFrom(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      ),
+      child: SafeArea(
+        top: false,
+        // Scrolls when the keyboard, landscape or large text leave too little room.
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: CupertinoColors.systemGrey4.resolveFrom(context),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Flexible(
+                    child: Text(
+                      'Individual Adjustment',
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  if (_saving)
+                    const CupertinoActivityIndicator()
+                  else
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: _canSave ? _save : null,
+                      child: const Text(
+                        'Save',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              _pickerRow(
+                label: 'Person',
+                value: _recipient?.name,
+                placeholder: 'Choose who gets it',
+                onTap: () => _pick<AdjustmentRecipient>(
+                  title: 'Who is this for?',
+                  options: widget.recipients,
+                  label: (r) => r.name,
+                  onPicked: (r) => _recipient = r,
+                ),
+              ),
+              const SizedBox(height: 8),
+              CupertinoTextField(
+                enabled: !_saving,
+                controller: _amountCtrl,
+                placeholder: 'Amount (e.g. 200.00, or -50.00 to deduct)',
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                  signed: true,
+                ),
+                prefix: const Padding(
+                  padding: EdgeInsets.only(left: 8),
+                  child: Text(r'$'),
+                ),
+                padding: const EdgeInsets.all(12),
+              ),
+              const SizedBox(height: 8),
+              _pickerRow(
+                label: 'Where the money comes from',
+                value: _source?.label,
+                placeholder: 'Choose a source',
+                hint: _source?.explanation,
+                onTap: () => _pick<AdjustmentSource>(
+                  title: 'Where does the money come from?',
+                  options: widget.sources,
+                  label: (s) => s.label,
+                  subtitle: (s) => s.explanation,
+                  onPicked: (s) => _source = s,
+                ),
+              ),
+              const SizedBox(height: 8),
+              CupertinoTextField(
+                enabled: !_saving,
+                controller: _reasonCtrl,
+                placeholder: 'Reason (optional, e.g. covered piano)',
+                padding: const EdgeInsets.all(12),
+                maxLength: 255,
               ),
             ],
           ),

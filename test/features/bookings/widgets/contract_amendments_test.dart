@@ -84,6 +84,35 @@ void main() {
     expect(next().onPressed, isNotNull);
   });
 
+  testWidgets('an invalid total shows an error and blocks Next',
+      (tester) async {
+    await tester.pumpWidget(ProviderScope(
+      child: CupertinoApp(
+        home: ContractAmendmentScreen(booking: _signedBooking()),
+      ),
+    ));
+    CupertinoButton next() =>
+        tester.widget<CupertinoButton>(find.byKey(const Key('amendment-next')));
+
+    // A valid change elsewhere must not let a bad total through.
+    await tester.enterText(
+        find.byKey(const Key('amendment-note')), 'Extra 30-minute set.');
+    for (final bad in ['-500', '5..500', 'abc', '']) {
+      await tester.enterText(find.byKey(const Key('amendment-price')), bad);
+      await tester.pump();
+      expect(find.byKey(const Key('amendment-price-error')), findsOneWidget,
+          reason: bad);
+      expect(next().onPressed, isNull, reason: bad);
+    }
+
+    await tester.enterText(
+        find.byKey(const Key('amendment-price')), '\$5,500.00');
+    await tester.pump();
+    expect(find.byKey(const Key('amendment-price-error')), findsNothing);
+    expect(find.text('• Price: \$5,000.00 → \$5,500.00'), findsOneWidget);
+    expect(next().onPressed, isNotNull);
+  });
+
   testWidgets('amendments section lists amendments and blocks a second one',
       (tester) async {
     final booking = _signedBooking();

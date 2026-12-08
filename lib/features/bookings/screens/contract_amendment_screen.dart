@@ -57,13 +57,24 @@ class _ContractAmendmentScreenState
     super.dispose();
   }
 
+  /// The entered total, or null when it isn't a valid dollar amount
+  /// (e.g. "-500", "5..500"). Commas and a leading "$" are allowed.
+  double? get _enteredPrice {
+    final text = _price.text.trim().replaceAll(',', '').replaceFirst(r'$', '');
+    if (!RegExp(r'^\d+(\.\d{0,2})?$').hasMatch(text)) return null;
+    return double.parse(text);
+  }
+
+  bool get _priceInvalid => _enteredPrice == null;
+
+  /// The new total when it differs from the current one; null when unchanged
+  /// or invalid (an invalid total also blocks sending).
   double? get _newPrice {
-    final parsed =
-        double.tryParse(_price.text.replaceAll(RegExp(r'[^0-9.]'), ''));
-    if (parsed == null) return null;
-    return (parsed * 100).round() == (_currentPrice * 100).round()
+    final entered = _enteredPrice;
+    if (entered == null) return null;
+    return (entered * 100).round() == (_currentPrice * 100).round()
         ? null
-        : parsed;
+        : entered;
   }
 
   List<AmendmentEventChange> get _eventChanges => [
@@ -141,9 +152,7 @@ class _ContractAmendmentScreenState
               Expanded(
                 child: CupertinoDatePicker(
                   mode: CupertinoDatePickerMode.time,
-                  minuteInterval: 5,
-                  initialDateTime: selected.copyWith(
-                      minute: selected.minute - selected.minute % 5),
+                  initialDateTime: selected,
                   onDateTimeChanged: (dt) => selected = dt,
                 ),
               ),
@@ -213,8 +222,10 @@ class _ContractAmendmentScreenState
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
-    final canSend =
-        summary.isNotEmpty && widget.booking.contacts.isNotEmpty && !_sending;
+    final canSend = summary.isNotEmpty &&
+        !_priceInvalid &&
+        widget.booking.contacts.isNotEmpty &&
+        !_sending;
     final secondary = CupertinoColors.secondaryLabel.resolveFrom(context);
 
     return CupertinoPageScaffold(
@@ -266,11 +277,20 @@ class _ContractAmendmentScreenState
             ),
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(
-                'Currently ${formatMoney(_currentPrice)}. The deposit already '
-                'agreed stays the same.',
-                style: TextStyle(fontSize: 13, color: secondary),
-              ),
+              child: _priceInvalid
+                  ? Text(
+                      'Enter a total in dollars, e.g. 5500 or 5500.00.',
+                      key: const Key('amendment-price-error'),
+                      style: TextStyle(
+                          fontSize: 13,
+                          color:
+                              CupertinoColors.systemRed.resolveFrom(context)),
+                    )
+                  : Text(
+                      'Currently ${formatMoney(_currentPrice)}. The deposit '
+                      'already agreed stays the same.',
+                      style: TextStyle(fontSize: 13, color: secondary),
+                    ),
             ),
             const _SectionHeader('Additional terms (optional)'),
             CupertinoTextField(

@@ -11,6 +11,7 @@ import 'package:tts_bandmate/features/bookings/providers/booking_payout_provider
 import 'package:tts_bandmate/features/finances/providers/finances_provider.dart';
 import 'package:tts_bandmate/features/bookings/providers/bookings_provider.dart';
 import 'package:tts_bandmate/features/bookings/providers/bookings_window_provider.dart';
+import 'package:tts_bandmate/features/bookings/providers/contract_amendments_provider.dart';
 import 'package:tts_bandmate/features/chat/providers/conversations_provider.dart';
 import 'package:tts_bandmate/features/chat/providers/topic_thread_provider.dart';
 import 'package:tts_bandmate/features/dashboard/providers/dashboard_provider.dart';
@@ -186,6 +187,8 @@ void main() {
         containsAll([paymentsDueProvider, bookingDetailProvider]));
     expect(invalidationTargetsFor('payments'), contains(paymentsDueProvider));
     expect(invalidationTargetsFor('bookings'), contains(paymentsDueProvider));
+    expect(invalidationTargetsFor('bookings'),
+        contains(contractAmendmentsProvider));
     expect(
         invalidationTargetsFor('event_member'), contains(eventDetailProvider));
     expect(invalidationTargetsFor('rehearsal'), isNotEmpty);

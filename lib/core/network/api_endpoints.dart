@@ -93,6 +93,14 @@ class ApiEndpoints {
       '/api/mobile/bands/$bandId/bookings/$bookingId/contract/download';
   static String mobileBookingContractAmend(int bandId, int bookingId) =>
       '/api/mobile/bands/$bandId/bookings/$bookingId/contract/amend';
+  static String mobileBookingContractAmendments(int bandId, int bookingId) =>
+      '/api/mobile/bands/$bandId/bookings/$bookingId/contract/amendments';
+  static String mobileBookingContractAmendmentCancel(
+          int bandId, int bookingId, int amendmentId) =>
+      '/api/mobile/bands/$bandId/bookings/$bookingId/contract/amendments/$amendmentId/cancel';
+  static String mobileBookingContractAmendmentViewUrl(
+          int bandId, int bookingId, int amendmentId) =>
+      '/api/mobile/bands/$bandId/bookings/$bookingId/contract/amendments/$amendmentId/view-url';
   static String mobileContractHistory(String envelopeId) =>
       '/api/mobile/contracts/$envelopeId/history';
   static String mobileBookingHistory(int bandId, int bookingId) =>

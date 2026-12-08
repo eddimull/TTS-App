@@ -26,19 +26,31 @@ bool _hasEmail(BookingContact c) => (c.email ?? '').trim().isNotEmpty;
 Future<ContractSendSheetResult?> showContractSendSheet(
   BuildContext context, {
   required List<BookingContact> contacts,
+  String title = 'Send Contract',
+  String subtitle = 'Signers sign the contract; CCs only receive a copy.',
 }) async {
   if (contacts.isEmpty) return null;
 
   return showCupertinoModalPopup<ContractSendSheetResult>(
     context: context,
-    builder: (sheetCtx) => _ContractSendSheet(contacts: contacts),
+    builder: (sheetCtx) => _ContractSendSheet(
+      contacts: contacts,
+      title: title,
+      subtitle: subtitle,
+    ),
   );
 }
 
 class _ContractSendSheet extends StatefulWidget {
-  const _ContractSendSheet({required this.contacts});
+  const _ContractSendSheet({
+    required this.contacts,
+    required this.title,
+    required this.subtitle,
+  });
 
   final List<BookingContact> contacts;
+  final String title;
+  final String subtitle;
 
   @override
   State<_ContractSendSheet> createState() => _ContractSendSheetState();
@@ -92,12 +104,12 @@ class _ContractSendSheetState extends State<_ContractSendSheet> {
                     onPressed: () => Navigator.pop(context, null),
                     child: const Text('Cancel'),
                   ),
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      'Send Contract',
+                      widget.title,
                       textAlign: TextAlign.center,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: const TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                   CupertinoButton(
@@ -121,9 +133,7 @@ class _ContractSendSheetState extends State<_ContractSendSheet> {
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               child: Text(
-                canSend
-                    ? 'Signers sign the contract; CCs only receive a copy.'
-                    : 'Choose at least one signer.',
+                canSend ? widget.subtitle : 'Choose at least one signer.',
                 style: textStyle.copyWith(fontSize: 13, color: secondary),
               ),
             ),

@@ -53,7 +53,7 @@ class ContractSignatureBlock extends StatelessWidget {
           const Text('Signature: ___________________________'),
           const SizedBox(height: 8),
           Text(
-            'Signers are chosen when you send the contract.',
+            'Signers are chosen when you send or download the contract.',
             style: CupertinoTheme.of(context).textTheme.textStyle.copyWith(
                   fontSize: 11,
                   color: CupertinoColors.secondaryLabel.resolveFrom(context),

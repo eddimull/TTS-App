@@ -418,10 +418,23 @@ class BookingsRepository {
   }
 
   /// Download the booking's contract PDF bytes.
-  Future<Uint8List> downloadContractPdf(int bandId, int bookingId) async {
+  ///
+  /// [signerIds] renders a draft contract with a signature block for each of
+  /// those contacts, in order, as it would be sent to them. Without it the
+  /// server uses the booking's first contact.
+  Future<Uint8List> downloadContractPdf(
+    int bandId,
+    int bookingId, {
+    List<int> signerIds = const [],
+  }) async {
     final response = await _dio.get<List<int>>(
       ApiEndpoints.mobileBookingContractDownload(bandId, bookingId),
-      options: Options(responseType: ResponseType.bytes),
+      queryParameters:
+          signerIds.isEmpty ? null : {'signer_ids': signerIds},
+      options: Options(
+        responseType: ResponseType.bytes,
+        listFormat: ListFormat.multiCompatible,
+      ),
     );
     return Uint8List.fromList(response.data!);
   }

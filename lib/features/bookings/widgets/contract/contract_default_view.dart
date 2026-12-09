@@ -6,6 +6,7 @@ import '../../../../shared/cache/cache_invalidator.dart';
 import '../../data/bookings_repository.dart';
 import '../../data/models/booking_detail.dart';
 import '../../services/contract_download.dart';
+import 'contract_amendments_section.dart';
 import 'contract_editor.dart';
 import 'contract_history_list.dart';
 import 'contract_lock_banner.dart';
@@ -21,7 +22,7 @@ class ContractDefaultView extends ConsumerStatefulWidget {
       _ContractDefaultViewState();
 }
 
-enum _LockedTab { preview, history }
+enum _LockedTab { preview, history, amendments }
 
 class _ContractDefaultViewState extends ConsumerState<ContractDefaultView> {
   _LockedTab _tab = _LockedTab.preview;
@@ -138,6 +139,7 @@ class _ContractDefaultViewState extends ConsumerState<ContractDefaultView> {
     }
 
     final envelopeId = widget.booking.contract?.envelopeId;
+    final canAmend = canAmendSignedContract(widget.booking);
 
     return CupertinoPageScaffold(
       navigationBar: CupertinoNavigationBar(
@@ -181,15 +183,21 @@ class _ContractDefaultViewState extends ConsumerState<ContractDefaultView> {
                 onValueChanged: (v) {
                   if (v != null) setState(() => _tab = v);
                 },
-                children: const {
-                  _LockedTab.preview: Padding(
+                children: {
+                  _LockedTab.preview: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     child: Text('Preview'),
                   ),
-                  _LockedTab.history: Padding(
+                  _LockedTab.history: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                     child: Text('History'),
                   ),
+                  if (canAmend)
+                    _LockedTab.amendments: const Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      child: Text('Amendments'),
+                    ),
                 },
               ),
             ),
@@ -203,6 +211,13 @@ class _ContractDefaultViewState extends ConsumerState<ContractDefaultView> {
                 _LockedTab.history => envelopeId == null
                     ? const Center(child: Text('No PandaDoc envelope yet.'))
                     : ContractHistoryList(envelopeId: envelopeId),
+                _LockedTab.amendments => canAmend
+                    ? SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+                        child:
+                            ContractAmendmentsSection(booking: widget.booking),
+                      )
+                    : const SizedBox.shrink(),
               },
             ),
           ],

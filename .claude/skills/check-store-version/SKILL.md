@@ -17,6 +17,14 @@ text is:
 > [1.28.0] in the Info.plist file must contain a higher version than that of
 > the previously approved version.
 
+## CI check on pull requests
+
+The **Version Check** workflow (`.github/workflows/version-check.yml`) runs
+`.github/scripts/check_version_bump.sh` on every PR to `main` and fails when
+the pubspec version is not above the latest GitHub release or the version live
+on the App Store, naming the version to bump to. A red Version Check means:
+bump `version:` in `pubspec.yaml` in that PR.
+
 ## Run the check
 
 ```bash

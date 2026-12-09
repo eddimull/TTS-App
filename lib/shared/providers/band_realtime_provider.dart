@@ -12,6 +12,7 @@ import '../../features/bookings/data/bookings_cache_storage.dart';
 import '../../features/bookings/providers/booking_payout_provider.dart';
 import '../../features/bookings/providers/bookings_provider.dart';
 import '../../features/bookings/providers/bookings_window_provider.dart';
+import '../../features/bookings/providers/contract_amendments_provider.dart';
 import '../../features/chat/providers/conversations_provider.dart';
 import '../../features/chat/providers/topic_thread_provider.dart';
 import '../../features/dashboard/providers/dashboard_provider.dart';
@@ -66,6 +67,8 @@ List<ProviderOrFamily> invalidationTargetsFor(String model) {
         bookingDateStatusesProvider,
         bookingDateInfoProvider,
         bookingHistoryProvider,
+        // Signed, sent and cancelled amendments signal their booking.
+        contractAmendmentsProvider,
         dashboardProvider,
         // The event page shows the booking's status and contacts; the
         // backend signals `bookings` for contact changes too.

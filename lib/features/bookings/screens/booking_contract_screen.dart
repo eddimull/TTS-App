@@ -6,6 +6,7 @@ import 'package:tts_bandmate/shared/widgets/error_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/bookings_repository.dart';
 import '../providers/bookings_provider.dart';
+import '../widgets/contract/contract_amendments_section.dart';
 import '../widgets/contract/contract_default_view.dart';
 import 'package:tts_bandmate/core/theme/context_colors.dart';
 
@@ -24,8 +25,7 @@ class BookingContractScreen extends ConsumerStatefulWidget {
       _BookingContractScreenState();
 }
 
-class _BookingContractScreenState
-    extends ConsumerState<BookingContractScreen> {
+class _BookingContractScreenState extends ConsumerState<BookingContractScreen> {
   bool _uploading = false;
 
   void _invalidate() {
@@ -179,6 +179,9 @@ class _BookingContractScreenState
                   uploading: _uploading,
                   onUpload: _uploadPdf,
                   onView: () => _openUrl(booking.contract!.assetUrl!),
+                  footer: canAmendSignedContract(booking)
+                      ? ContractAmendmentsSection(booking: booking)
+                      : null,
                 ),
               ),
             ),
@@ -231,6 +234,7 @@ class _ExternalView extends StatelessWidget {
     required this.uploading,
     required this.onUpload,
     required this.onView,
+    this.footer,
   });
 
   final String? assetUrl;
@@ -238,10 +242,14 @@ class _ExternalView extends StatelessWidget {
   final VoidCallback onUpload;
   final VoidCallback onView;
 
+  /// Shown under the upload controls; the amendments once the contract is
+  /// signed.
+  final Widget? footer;
+
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(32),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -296,7 +304,8 @@ class _ExternalView extends StatelessWidget {
                       ? const Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            CupertinoActivityIndicator(color: CupertinoColors.white),
+                            CupertinoActivityIndicator(
+                                color: CupertinoColors.white),
                             SizedBox(width: 8),
                             Text('Uploading...'),
                           ],
@@ -304,6 +313,10 @@ class _ExternalView extends StatelessWidget {
                       : const Text('Upload Contract PDF'),
                 ),
               ),
+            ],
+            if (footer != null) ...[
+              const SizedBox(height: 32),
+              footer!,
             ],
           ],
         ),

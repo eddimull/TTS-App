@@ -10,6 +10,7 @@ import 'models/booking_detail.dart';
 import 'models/booking_history_entry.dart';
 import 'models/booking_summary.dart';
 import 'models/contact_library_item.dart';
+import 'models/contract_amendment.dart';
 import 'models/contract_history_entry.dart';
 import 'models/contract_term.dart';
 import 'models/event_draft.dart';
@@ -359,6 +360,67 @@ class BookingsRepository {
     );
     return BookingDetail.fromJson(response.data['booking']);
   }
+
+  /// Amendments to the booking's signed contract, oldest first.
+  Future<List<ContractAmendment>> fetchContractAmendments(
+      int bandId, int bookingId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.mobileBookingContractAmendments(bandId, bookingId),
+    );
+    return _parseAmendments(response.data!['amendments']);
+  }
+
+  /// Draw up an amendment to the signed contract and send it to [signerIds]
+  /// for signature. Only what changes needs to be sent: [price] null keeps
+  /// the price, and [events] lists only the events whose times change.
+  /// Returns the updated list of amendments.
+  Future<List<ContractAmendment>> sendContractAmendment(
+    int bandId,
+    int bookingId, {
+    double? price,
+    List<AmendmentEventChange> events = const [],
+    String? note,
+    required List<int> signerIds,
+    List<int> ccIds = const [],
+  }) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.mobileBookingContractAmendments(bandId, bookingId),
+      data: {
+        'price': price,
+        'events': events.map((e) => e.toJson()).toList(),
+        'note': note,
+        'signer_ids': signerIds,
+        'cc_ids': ccIds,
+      },
+    );
+    return _parseAmendments(response.data!['amendments']);
+  }
+
+  /// Withdraw an amendment the client hasn't signed yet.
+  Future<List<ContractAmendment>> cancelContractAmendment(
+      int bandId, int bookingId, int amendmentId) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      ApiEndpoints.mobileBookingContractAmendmentCancel(
+          bandId, bookingId, amendmentId),
+    );
+    return _parseAmendments(response.data!['amendments']);
+  }
+
+  /// Short-lived signed URL for an amendment's PDF.
+  Future<String> fetchContractAmendmentViewUrl(
+      int bandId, int bookingId, int amendmentId) async {
+    final response = await _dio.get<Map<String, dynamic>>(
+      ApiEndpoints.mobileBookingContractAmendmentViewUrl(
+          bandId, bookingId, amendmentId),
+    );
+    return response.data!['url'] as String;
+  }
+
+  List<ContractAmendment> _parseAmendments(Object? raw) =>
+      (raw as List<dynamic>? ?? const [])
+          .cast<Map<String, dynamic>>()
+          .map(ContractAmendment.fromJson)
+          .toList();
 
   Future<List<BookingHistoryEntry>> getHistory(
       int bandId, int bookingId) async {

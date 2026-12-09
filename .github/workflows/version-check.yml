@@ -1,0 +1,22 @@
+name: Version Check
+
+# Every push to main uploads an iOS build named after the pubspec.yaml version,
+# and Apple rejects one that is not above the version already submitted. Catch
+# that on the pull request instead of after merging.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  version-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: pubspec.yaml version is above the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/scripts/check_version_bump.sh pubspec.yaml

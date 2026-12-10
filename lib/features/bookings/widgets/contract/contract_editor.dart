@@ -8,6 +8,7 @@ import '../../data/bookings_repository.dart';
 import '../../data/models/booking_detail.dart';
 import '../../providers/contract_editor_provider.dart';
 import '../../services/contract_download.dart';
+import '../../utils/balance_due.dart';
 import 'contract_download_signers_sheet.dart';
 import 'contract_fixed_header.dart';
 import 'contract_send_sheet.dart';
@@ -282,6 +283,7 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
                     child: ContractFixedHeader(
                       booking: widget.booking,
                       band: widget.booking.band!,
+                      balanceDueDays: state.balanceDueDays,
                     ),
                   ),
                 if (_editMode)
@@ -303,6 +305,7 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
                           ),
                           const SizedBox(height: 6),
                           SyncedTextField(
+                            key: const Key('buyer-name-override-field'),
                             value: state.buyerNameOverride ?? '',
                             placeholder: "Leave blank to use the signers' names",
                             onChanged: (v) => ref
@@ -312,6 +315,52 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
                           const SizedBox(height: 6),
                           Text(
                             'Use when the Buyer is an organization and the signer signs on its behalf.',
+                            style: CupertinoTheme.of(context)
+                                .textTheme
+                                .textStyle
+                                .copyWith(
+                                  color: context.secondaryText,
+                                  fontSize: 11,
+                                ),
+                          ),
+                          const SizedBox(height: 16),
+                          Text(
+                            'Balance due (days before the performance)',
+                            style: CupertinoTheme.of(context)
+                                .textTheme
+                                .textStyle
+                                .copyWith(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                ),
+                          ),
+                          const SizedBox(height: 6),
+                          SyncedTextField(
+                            key: const Key('balance-due-days-field'),
+                            value: state.balanceDueDays?.toString() ?? '',
+                            placeholder: '$defaultBalanceDueDays',
+                            keyboardType: TextInputType.number,
+                            onChanged: (v) {
+                              final trimmed = v.trim();
+                              final days = int.tryParse(trimmed);
+                              // Blank is the standard terms; ignore anything
+                              // that isn't a whole number of days (0–365).
+                              if (trimmed.isEmpty) {
+                                ref
+                                    .read(contractEditorProvider(_key).notifier)
+                                    .updateBalanceDueDays(null);
+                              } else if (days != null &&
+                                  days >= 0 &&
+                                  days <= 365) {
+                                ref
+                                    .read(contractEditorProvider(_key).notifier)
+                                    .updateBalanceDueDays(days);
+                              }
+                            },
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'Leave blank for the standard $defaultBalanceDueDays days. Enter 0 when the Buyer pays on the day of the performance. For no deposit, set the booking\'s deposit to \$0.',
                             style: CupertinoTheme.of(context)
                                 .textTheme
                                 .textStyle

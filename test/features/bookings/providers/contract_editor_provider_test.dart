@@ -21,6 +21,7 @@ class _ThrowingSaveRepo implements BookingsRepository {
     int bandId,
     int bookingId,
     List<ContractTerm> terms, {
+    int? balanceDueDays,
     String? buyerNameOverride,
   }) async {
     saveCalls++;
@@ -35,6 +36,7 @@ class _ThrowingSaveRepo implements BookingsRepository {
 /// Captures the args passed to [saveContractTerms] and returns a detail.
 class _CapturingSaveRepo implements BookingsRepository {
   String? lastBuyerNameOverride;
+  int? lastBalanceDueDays;
   int saveCalls = 0;
 
   @override
@@ -42,10 +44,12 @@ class _CapturingSaveRepo implements BookingsRepository {
     int bandId,
     int bookingId,
     List<ContractTerm> terms, {
+    int? balanceDueDays,
     String? buyerNameOverride,
   }) async {
     saveCalls++;
     lastBuyerNameOverride = buyerNameOverride;
+    lastBalanceDueDays = balanceDueDays;
     return _detailWithTerms(terms);
   }
 
@@ -252,6 +256,37 @@ void main() {
       expect(repo.lastBuyerNameOverride, '');
       final s = container.read(contractEditorProvider(key));
       expect(s.value!.buyerNameOverride, '');
+    });
+  });
+
+  group('ContractEditorNotifier balanceDueDays', () {
+    test('updateBalanceDueDays sends the value, and null clears it', () async {
+      const key = (bandId: 1, bookingId: 1);
+      final repo = _CapturingSaveRepo();
+      final container = ProviderContainer(overrides: [
+        bookingsRepositoryProvider.overrideWithValue(repo),
+        bookingDetailProvider.overrideWith2(
+          (_) => _FixedDetailNotifier(_detailWithTerms(
+            [const ContractTerm(id: -1, title: 'A', content: 'B')],
+          )),
+        ),
+      ]);
+      addTearDown(container.dispose);
+
+      await container.read(contractEditorProvider(key).future);
+      final notifier = container.read(contractEditorProvider(key).notifier);
+
+      notifier.updateBalanceDueDays(0);
+      await notifier.save(force: true);
+      expect(repo.lastBalanceDueDays, 0);
+      expect(
+          container.read(contractEditorProvider(key)).value!.balanceDueDays, 0);
+
+      notifier.updateBalanceDueDays(null);
+      await notifier.save(force: true);
+      expect(repo.lastBalanceDueDays, isNull);
+      expect(container.read(contractEditorProvider(key)).value!.balanceDueDays,
+          isNull);
     });
   });
 }

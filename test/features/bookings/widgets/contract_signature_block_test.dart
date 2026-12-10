@@ -25,7 +25,7 @@ void main() {
       expect(richTextContaining('on behalf of'), findsNothing);
     });
 
-    testWidgets('override shows buyer name and "on behalf of" signer',
+    testWidgets('override shows buyer name, signer signs on behalf of it',
         (t) async {
       await t.pumpWidget(wrap(
         const ContractSignatureBlock(
@@ -35,8 +35,10 @@ void main() {
       ));
 
       expect(richTextContaining('The City of Scott'), findsWidgets);
-      expect(richTextContaining('on behalf of'), findsOneWidget);
-      expect(find.textContaining('Mayor Jane Doe'), findsNothing);
+      expect(
+          richTextContaining(
+              'By: Mayor Jane Doe, on behalf of The City of Scott'),
+          findsOneWidget);
     });
 
     testWidgets('whitespace-only override falls back, no "on behalf of"',
@@ -50,6 +52,19 @@ void main() {
 
       expect(richTextContaining('Mayor Jane Doe'), findsWidgets);
       expect(richTextContaining('on behalf of'), findsNothing);
+    });
+
+    testWidgets('signer title is printed with the name', (t) async {
+      await t.pumpWidget(wrap(
+        const ContractSignatureBlock(
+          firstContact:
+              BookingContact(id: 2, name: 'Devon Hyde', title: 'President/CEO'),
+          buyerNameOverride: 'Lake Charles Memorial Health System',
+        ),
+      ));
+
+      expect(richTextContaining('Devon Hyde, President/CEO, on behalf of'),
+          findsOneWidget);
     });
   });
 }

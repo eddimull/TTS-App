@@ -74,15 +74,17 @@ class _BookingContactsScreenState
     }
   }
 
-  // ── Edit role ─────────────────────────────────────────────────────────────
+  // ── Edit role and title ───────────────────────────────────────────────────
 
   void _showEditRole(BuildContext context, BookingContact contact) {
     if (contact.bcId == null) return;
     final ctrl = TextEditingController(text: contact.role ?? '');
+    final titleCtrl = TextEditingController(text: contact.title ?? '');
     showCupertinoModalPopup<void>(
       context: context,
       builder: (_) => _EditRoleSheet(
         controller: ctrl,
+        titleController: titleCtrl,
         onSave: () async {
           Navigator.of(context).pop();
           setState(() => _actioning = true);
@@ -92,7 +94,7 @@ class _BookingContactsScreenState
               widget.bandId,
               widget.bookingId,
               contact.bcId!,
-              {'role': ctrl.text.trim()},
+              {'role': ctrl.text.trim(), 'title': titleCtrl.text.trim()},
             );
             _invalidateDetail();
           } catch (e) {
@@ -103,6 +105,7 @@ class _BookingContactsScreenState
             if (mounted) setState(() => _actioning = false);
           }
           ctrl.dispose();
+          titleCtrl.dispose();
         },
       ),
     );
@@ -259,8 +262,11 @@ class _ContactRow extends StatelessWidget {
                   if (contact.role != null && contact.role!.isNotEmpty)
                     Text(contact.role!,
                         style: TextStyle(
-                            fontSize: 13,
-                            color: context.secondaryText)),
+                            fontSize: 13, color: context.secondaryText)),
+                  if (contact.title != null && contact.title!.isNotEmpty)
+                    Text('Signs as ${contact.signatureName}',
+                        style: TextStyle(
+                            fontSize: 13, color: context.secondaryText)),
                   if (contact.email != null && contact.email!.isNotEmpty)
                     Text(contact.email!,
                         style: TextStyle(
@@ -293,16 +299,18 @@ class _ContactRow extends StatelessWidget {
 class _EditRoleSheet extends StatelessWidget {
   const _EditRoleSheet({
     required this.controller,
+    required this.titleController,
     required this.onSave,
   });
 
   final TextEditingController controller;
+  final TextEditingController titleController;
   final VoidCallback onSave;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      height: 220,
+      height: 330,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
         color: CupertinoColors.systemBackground.resolveFrom(context),
@@ -314,9 +322,8 @@ class _EditRoleSheet extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Edit Role',
-                  style: TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w600)),
+              const Text('Edit Contact',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
               CupertinoButton(
                 padding: EdgeInsets.zero,
                 onPressed: onSave,
@@ -326,10 +333,26 @@ class _EditRoleSheet extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
+          const Text('Role', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 4),
           CupertinoTextField(
+            key: const Key('contact-role-field'),
             controller: controller,
             placeholder: 'e.g. Venue Manager, Photographer',
             autofocus: true,
+          ),
+          const SizedBox(height: 12),
+          const Text('Title on the contract', style: TextStyle(fontSize: 13)),
+          const SizedBox(height: 4),
+          CupertinoTextField(
+            key: const Key('contact-title-field'),
+            controller: titleController,
+            placeholder: 'e.g. President/CEO',
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Printed after their name in the signature block when they sign.',
+            style: TextStyle(fontSize: 11, color: context.secondaryText),
           ),
         ],
       ),
@@ -366,6 +389,7 @@ class _AddContactScreenState extends ConsumerState<_AddContactScreen> {
   final _newEmail = TextEditingController();
   final _newPhone = TextEditingController();
   final _newRole = TextEditingController();
+  final _newTitle = TextEditingController();
 
   @override
   void dispose() {
@@ -375,6 +399,7 @@ class _AddContactScreenState extends ConsumerState<_AddContactScreen> {
     _newEmail.dispose();
     _newPhone.dispose();
     _newRole.dispose();
+    _newTitle.dispose();
     super.dispose();
   }
 
@@ -413,6 +438,7 @@ class _AddContactScreenState extends ConsumerState<_AddContactScreen> {
         'email': _newEmail.text.trim(),
         'phone': _newPhone.text.trim(),
         'role': _newRole.text.trim(),
+        'title': _newTitle.text.trim(),
       });
       widget.onContactAdded();
       if (mounted) Navigator.of(context).pop();
@@ -570,6 +596,12 @@ class _AddContactScreenState extends ConsumerState<_AddContactScreen> {
                           controller: _newRole,
                           prefix: const Text('Role'),
                           placeholder: 'e.g. Venue Manager',
+                          textInputAction: TextInputAction.next,
+                        ),
+                        CupertinoTextFormFieldRow(
+                          controller: _newTitle,
+                          prefix: const Text('Title'),
+                          placeholder: 'On the contract, e.g. President/CEO',
                           textInputAction: TextInputAction.done,
                         ),
                       ],

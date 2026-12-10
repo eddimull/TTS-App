@@ -447,12 +447,15 @@ class BookingsRepository {
     int bookingId,
     List<ContractTerm> terms, {
     String? buyerNameOverride,
+    int? balanceDueDays,
   }) async {
     final response = await _dio.post(
       ApiEndpoints.mobileBookingContractTerms(bandId, bookingId),
       data: {
         'custom_terms': terms.map((t) => t.toJson()).toList(),
         'buyer_name_override': buyerNameOverride,
+        // Always sent: null puts the contract back on the standard terms.
+        'balance_due_days': balanceDueDays,
       },
     );
     return BookingDetail.fromJson(response.data['booking']);

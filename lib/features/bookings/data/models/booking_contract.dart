@@ -9,6 +9,10 @@ class BookingContract {
   final DateTime? updatedAt;
   final String? buyerNameOverride;
 
+  /// Days before the performance the balance is due; 0 is the day of the
+  /// performance. Null keeps the standard ten days.
+  final int? balanceDueDays;
+
   const BookingContract({
     required this.id,
     this.status,
@@ -17,6 +21,7 @@ class BookingContract {
     this.customTerms,
     this.updatedAt,
     this.buyerNameOverride,
+    this.balanceDueDays,
   });
 
   factory BookingContract.fromJson(Map<String, dynamic> json) {
@@ -39,6 +44,7 @@ class BookingContract {
       customTerms: terms,
       updatedAt: updated,
       buyerNameOverride: json['buyer_name_override'] as String?,
+      balanceDueDays: (json['balance_due_days'] as num?)?.toInt(),
     );
   }
 }

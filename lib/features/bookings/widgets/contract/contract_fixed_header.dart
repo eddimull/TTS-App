@@ -5,16 +5,21 @@ import '../../../auth/data/models/band_summary.dart';
 import '../../../events/data/models/event_summary.dart';
 import '../../data/models/booking_detail.dart';
 import '../../data/models/deposit.dart';
+import '../../utils/balance_due.dart';
 
 class ContractFixedHeader extends StatelessWidget {
   const ContractFixedHeader({
     super.key,
     required this.booking,
     required this.band,
+    this.balanceDueDays,
   });
 
   final BookingDetail booking;
   final BandSummary band;
+
+  /// The contract's balance due setting; null is the standard ten days.
+  final int? balanceDueDays;
 
   static final DateFormat _eventDateFmt = DateFormat('EEE M/d/yyyy');
   static final DateFormat _shortDateFmt = DateFormat('M/d/yyyy');
@@ -55,6 +60,9 @@ class ContractFixedHeader extends StatelessWidget {
   }
 
   ResolvedDeposit get _resolvedDeposit => Deposit.resolve(booking);
+
+  bool get _hasDeposit =>
+      (double.tryParse(_resolvedDeposit.depositAmount) ?? 0) > 0;
 
   TextStyle _bold(BuildContext c) => CupertinoTheme.of(c)
       .textTheme
@@ -223,43 +231,55 @@ class ContractFixedHeader extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Text.rich(
-            TextSpan(
-              style: style,
-              children: [
-                const TextSpan(text: 'Buyer will pay a deposit of '),
-                TextSpan(text: '\$${_resolvedDeposit.depositAmount}', style: _bold(context)),
-                const TextSpan(
-                    text:
-                        ', within three weeks of the execution of this Agreement. The deposit is non-refundable after execution of this contract. Payment to '),
-                TextSpan(text: band.name, style: _bold(context)),
-                if (band.address != null) const TextSpan(text: '. Mailing address:'),
-              ],
-            ),
-          ),
-          if (band.address != null && band.address!.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.only(left: 16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+          if (_hasDeposit) ...[
+            Text.rich(
+              TextSpan(
+                style: style,
                 children: [
-                  Text(band.name),
-                  Text(band.address!),
-                  Text('${band.city ?? ""}, ${band.state ?? ""} ${band.zip ?? ""}'),
+                  const TextSpan(text: 'Buyer will pay a deposit of '),
+                  TextSpan(
+                      text: '\$${_resolvedDeposit.depositAmount}',
+                      style: _bold(context)),
+                  const TextSpan(
+                      text:
+                          ', within three weeks of the execution of this Agreement. The deposit is non-refundable after execution of this contract. Payment to '),
+                  TextSpan(text: band.name, style: _bold(context)),
+                  if (band.address != null)
+                    const TextSpan(text: '. Mailing address:'),
                 ],
               ),
             ),
+            if (band.address != null && band.address!.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Padding(
+                padding: const EdgeInsets.only(left: 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(band.name),
+                    Text(band.address!),
+                    Text(
+                        '${band.city ?? ""}, ${band.state ?? ""} ${band.zip ?? ""}'),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
           ],
-          const SizedBox(height: 8),
           Text.rich(
+            key: const Key('contract-balance-due'),
             TextSpan(
               style: style,
               children: [
-                const TextSpan(text: 'Buyer shall pay the remaining gross compensation of '),
-                TextSpan(text: '\$${_resolvedDeposit.remainingAmount}', style: _bold(context)),
-                const TextSpan(
-                    text: ' at least ten (10) days before Performance. Overtime rate: '),
+                TextSpan(
+                    text:
+                        'Buyer shall pay the ${_hasDeposit ? 'remaining' : 'full'} gross compensation of '),
+                TextSpan(
+                    text: '\$${_resolvedDeposit.remainingAmount}',
+                    style: _bold(context)),
+                TextSpan(
+                    text:
+                        ' ${balanceDueClause(balanceDueDays)}. Overtime rate: '),
                 TextSpan(text: '\$$_overtimeRate/hour', style: _bold(context)),
                 const TextSpan(text: ' (one additional hour max).'),
               ],

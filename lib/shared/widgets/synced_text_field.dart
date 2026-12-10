@@ -19,6 +19,7 @@ class SyncedTextField extends StatefulWidget {
     this.style,
     this.maxLines = 1,
     this.minLines,
+    this.keyboardType,
   });
 
   final String value;
@@ -27,6 +28,7 @@ class SyncedTextField extends StatefulWidget {
   final TextStyle? style;
   final int? maxLines;
   final int? minLines;
+  final TextInputType? keyboardType;
 
   @override
   State<SyncedTextField> createState() => _SyncedTextFieldState();
@@ -76,6 +78,7 @@ class _SyncedTextFieldState extends State<SyncedTextField> {
       style: widget.style,
       maxLines: widget.maxLines,
       minLines: widget.minLines,
+      keyboardType: widget.keyboardType,
     );
   }
 }

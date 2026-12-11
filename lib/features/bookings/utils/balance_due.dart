@@ -2,6 +2,8 @@
 /// `Contracts::balanceDueClause()` so the preview reads the same as the PDF.
 library;
 
+import 'package:flutter/services.dart';
+
 /// Days before the performance the balance is due when a contract sets none.
 const int defaultBalanceDueDays = 10;
 
@@ -50,6 +52,20 @@ String numberToWords(int n) {
   final rest = n % 100;
   return '${_ones[n ~/ 100]} hundred${rest == 0 ? '' : ' ${numberToWords(rest)}'}';
 }
+
+/// Most days before the performance the balance can be due.
+const int maxBalanceDueDays = 365;
+
+/// Lets only whole days from 0 to [maxBalanceDueDays] (or blank) into the
+/// field, so what it shows is always what gets saved.
+final List<TextInputFormatter> balanceDueDaysFormatters = [
+  FilteringTextInputFormatter.digitsOnly,
+  TextInputFormatter.withFunction((oldValue, newValue) {
+    if (newValue.text.isEmpty) return newValue;
+    final days = int.tryParse(newValue.text);
+    return days != null && days <= maxBalanceDueDays ? newValue : oldValue;
+  }),
+];
 
 /// The contract's days, or the standard ten when it sets none.
 int effectiveBalanceDueDays(int? days) =>

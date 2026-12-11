@@ -340,23 +340,12 @@ class _ContractEditorState extends ConsumerState<ContractEditor> {
                             value: state.balanceDueDays?.toString() ?? '',
                             placeholder: '$defaultBalanceDueDays',
                             keyboardType: TextInputType.number,
-                            onChanged: (v) {
-                              final trimmed = v.trim();
-                              final days = int.tryParse(trimmed);
-                              // Blank is the standard terms; ignore anything
-                              // that isn't a whole number of days (0–365).
-                              if (trimmed.isEmpty) {
-                                ref
-                                    .read(contractEditorProvider(_key).notifier)
-                                    .updateBalanceDueDays(null);
-                              } else if (days != null &&
-                                  days >= 0 &&
-                                  days <= 365) {
-                                ref
-                                    .read(contractEditorProvider(_key).notifier)
-                                    .updateBalanceDueDays(days);
-                              }
-                            },
+                            // Only blank or 0–365 reach the field, so the
+                            // saved value always matches what it shows.
+                            inputFormatters: balanceDueDaysFormatters,
+                            onChanged: (v) => ref
+                                .read(contractEditorProvider(_key).notifier)
+                                .updateBalanceDueDays(int.tryParse(v)),
                           ),
                           const SizedBox(height: 6),
                           Text(

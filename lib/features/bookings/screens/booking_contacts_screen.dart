@@ -309,52 +309,64 @@ class _EditRoleSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 330,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: CupertinoColors.systemBackground.resolveFrom(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Edit Contact',
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
-              CupertinoButton(
-                padding: EdgeInsets.zero,
-                onPressed: onSave,
-                child: const Text('Save',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-              ),
-            ],
+    // Sit above the keyboard and scroll, so the title field stays reachable
+    // while the role field's keyboard is up.
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: CupertinoColors.systemBackground.resolveFrom(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('Edit Contact',
+                        style: TextStyle(
+                            fontSize: 17, fontWeight: FontWeight.w600)),
+                    CupertinoButton(
+                      padding: EdgeInsets.zero,
+                      onPressed: onSave,
+                      child: const Text('Save',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                const Text('Role', style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 4),
+                CupertinoTextField(
+                  key: const Key('contact-role-field'),
+                  controller: controller,
+                  placeholder: 'e.g. Venue Manager, Photographer',
+                  autofocus: true,
+                ),
+                const SizedBox(height: 12),
+                const Text('Title on the contract',
+                    style: TextStyle(fontSize: 13)),
+                const SizedBox(height: 4),
+                CupertinoTextField(
+                  key: const Key('contact-title-field'),
+                  controller: titleController,
+                  placeholder: 'e.g. President/CEO',
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Printed after their name in the signature block when they sign.',
+                  style: TextStyle(fontSize: 11, color: context.secondaryText),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 12),
-          const Text('Role', style: TextStyle(fontSize: 13)),
-          const SizedBox(height: 4),
-          CupertinoTextField(
-            key: const Key('contact-role-field'),
-            controller: controller,
-            placeholder: 'e.g. Venue Manager, Photographer',
-            autofocus: true,
-          ),
-          const SizedBox(height: 12),
-          const Text('Title on the contract', style: TextStyle(fontSize: 13)),
-          const SizedBox(height: 4),
-          CupertinoTextField(
-            key: const Key('contact-title-field'),
-            controller: titleController,
-            placeholder: 'e.g. President/CEO',
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Printed after their name in the signature block when they sign.',
-            style: TextStyle(fontSize: 11, color: context.secondaryText),
-          ),
-        ],
+        ),
       ),
     );
   }

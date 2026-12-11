@@ -103,6 +103,7 @@ class _ServerRepo implements BookingsRepository {
     int bandId,
     int bookingId,
     List<ContractTerm> terms, {
+    int? balanceDueDays,
     String? buyerNameOverride,
   }) async {
     stored = buyerNameOverride;
@@ -171,7 +172,10 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pump();
-    final field = find.byType(CupertinoTextField);
+    final field = find.descendant(
+      of: find.byKey(const Key('buyer-name-override-field')),
+      matching: find.byType(CupertinoTextField),
+    );
     expect(field, findsOneWidget);
     expect(tester.widget<CupertinoTextField>(field).controller!.text,
         'Acme Corp');

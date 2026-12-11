@@ -32,6 +32,7 @@ class _FakeRepo extends BookingsRepository {
     int bandId,
     int bookingId,
     List terms, {
+    int? balanceDueDays,
     String? buyerNameOverride,
   }) async {
     return _detail;

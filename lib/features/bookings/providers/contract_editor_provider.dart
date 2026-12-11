@@ -19,6 +19,7 @@ class ContractEditorState {
     this.lastSavedAt,
     this.envelopeId,
     this.buyerNameOverride,
+    this.balanceDueDays,
   });
 
   final List<ContractTerm> terms;
@@ -27,12 +28,19 @@ class ContractEditorState {
   final String? envelopeId;
   final String? buyerNameOverride;
 
+  /// Days before the performance the balance is due; null is the standard ten.
+  final int? balanceDueDays;
+
+  static const Object _keep = Object();
+
   ContractEditorState copyWith({
     List<ContractTerm>? terms,
     bool? unsavedChanges,
     DateTime? lastSavedAt,
     String? envelopeId,
     String? buyerNameOverride,
+    // Nullable on purpose: pass null to go back to the standard terms.
+    Object? balanceDueDays = _keep,
   }) =>
       ContractEditorState(
         terms: terms ?? this.terms,
@@ -40,6 +48,9 @@ class ContractEditorState {
         lastSavedAt: lastSavedAt ?? this.lastSavedAt,
         envelopeId: envelopeId ?? this.envelopeId,
         buyerNameOverride: buyerNameOverride ?? this.buyerNameOverride,
+        balanceDueDays: identical(balanceDueDays, _keep)
+            ? this.balanceDueDays
+            : balanceDueDays as int?,
       );
 }
 
@@ -76,6 +87,7 @@ class ContractEditorNotifier extends AsyncNotifier<ContractEditorState> {
       lastSavedAt: detail.contract?.updatedAt,
       envelopeId: detail.contract?.envelopeId,
       buyerNameOverride: detail.contract?.buyerNameOverride,
+      balanceDueDays: detail.contract?.balanceDueDays,
     );
   }
 
@@ -126,6 +138,16 @@ class ContractEditorNotifier extends AsyncNotifier<ContractEditorState> {
     if (current == null) return;
     state = AsyncData(
       current.copyWith(buyerNameOverride: value, unsavedChanges: true),
+    );
+    _scheduleSave();
+  }
+
+  /// Null goes back to the standard ten days; 0 is the day of the performance.
+  void updateBalanceDueDays(int? days) {
+    final current = state.value;
+    if (current == null || current.balanceDueDays == days) return;
+    state = AsyncData(
+      current.copyWith(balanceDueDays: days, unsavedChanges: true),
     );
     _scheduleSave();
   }
@@ -194,6 +216,7 @@ class ContractEditorNotifier extends AsyncNotifier<ContractEditorState> {
         _key.bookingId,
         current.terms,
         buyerNameOverride: current.buyerNameOverride,
+        balanceDueDays: current.balanceDueDays,
       );
       // Edits may have landed while the request was in flight. Build the
       // post-save state from the LATEST value so those keystrokes survive;

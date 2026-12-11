@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/services.dart';
 
 /// A [CupertinoTextField] driven by an external string [value] (typically a
 /// Riverpod state field) that keeps the caret where the user left it.
@@ -19,6 +20,8 @@ class SyncedTextField extends StatefulWidget {
     this.style,
     this.maxLines = 1,
     this.minLines,
+    this.keyboardType,
+    this.inputFormatters,
   });
 
   final String value;
@@ -27,6 +30,8 @@ class SyncedTextField extends StatefulWidget {
   final TextStyle? style;
   final int? maxLines;
   final int? minLines;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
 
   @override
   State<SyncedTextField> createState() => _SyncedTextFieldState();
@@ -76,6 +81,8 @@ class _SyncedTextFieldState extends State<SyncedTextField> {
       style: widget.style,
       maxLines: widget.maxLines,
       minLines: widget.minLines,
+      keyboardType: widget.keyboardType,
+      inputFormatters: widget.inputFormatters,
     );
   }
 }

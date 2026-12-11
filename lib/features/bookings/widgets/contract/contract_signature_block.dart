@@ -18,7 +18,7 @@ class ContractSignatureBlock extends StatelessWidget {
   Widget build(BuildContext context) {
     // With no override the sent contract names every signer; the preview can
     // only show the default signer (the first contact).
-    final signerName = firstContact?.name ?? 'Buyer';
+    final signerName = firstContact?.signatureName ?? 'Buyer';
     final hasOverride =
         buyerNameOverride != null && buyerNameOverride!.trim().isNotEmpty;
     final buyerName = hasOverride ? buyerNameOverride! : signerName;
@@ -47,7 +47,9 @@ class ContractSignatureBlock extends StatelessWidget {
           ])),
           if (hasOverride) ...[
             const SizedBox(height: 4),
-            Text('Each signer signs on behalf of $buyerName'),
+            Text(firstContact == null
+                ? 'Each signer signs on behalf of $buyerName'
+                : 'By: $signerName, on behalf of $buyerName'),
           ],
           const SizedBox(height: 16),
           const Text('Signature: ___________________________'),

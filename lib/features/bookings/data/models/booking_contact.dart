@@ -5,6 +5,7 @@ class BookingContact {
     this.email,
     this.phone,
     this.role,
+    this.title,
     this.bcId,
     this.contactId,
     this.isPrimary = false,
@@ -16,6 +17,10 @@ class BookingContact {
   final String? email;
   final String? phone;
   final String? role;
+
+  /// The signer's title on this booking, printed with their name in the
+  /// contract's signature block (e.g. "President/CEO").
+  final String? title;
 
   /// The booking_contacts pivot row id (used for update/remove operations).
   final int? bcId;
@@ -36,6 +41,7 @@ class BookingContact {
       email: json['email'] as String?,
       phone: json['phone'] as String?,
       role: json['role'] as String?,
+      title: json['title'] as String?,
       bcId: json['bc_id'] == null ? null : (json['bc_id'] as num).toInt(),
       contactId: json['contact_id'] == null
           ? null
@@ -44,6 +50,10 @@ class BookingContact {
       canLogin: (json['can_login'] as bool?) ?? false,
     );
   }
+
+  /// "Devon Hyde, President/CEO" when they have a title, else their name.
+  String get signatureName =>
+      title == null || title!.trim().isEmpty ? name : '$name, ${title!.trim()}';
 
   @override
   String toString() => 'BookingContact(id: $id, name: $name, role: $role)';

@@ -1,5 +1,23 @@
 # Changelog
 
+## [1.34.0](https://github.com/eddimull/TTS-App/compare/v1.33.0...v1.34.0) (2026-12-11)
+
+
+### Features
+
+* choose signers when downloading a draft contract ([1d00bbc](https://github.com/eddimull/TTS-App/commit/1d00bbcc8b6cdaac22308c450d0f293cf4107895))
+* configurable balance due date and signer titles on contracts ([7cd714e](https://github.com/eddimull/TTS-App/commit/7cd714e89174b571eba11d50362d26851f210df7))
+* configurable balance due date and signer titles on contracts ([d318ae7](https://github.com/eddimull/TTS-App/commit/d318ae75cfce9993065ceb7b2874748f9985a430))
+* **contracts:** send amendments to a signed contract ([8a7810e](https://github.com/eddimull/TTS-App/commit/8a7810e2075847907136e852dd55ff26ade33a5b))
+* **contracts:** send amendments to a signed contract ([1f05150](https://github.com/eddimull/TTS-App/commit/1f051506714a4ba1601472b3056c008b275d80e3))
+
+
+### Bug Fixes
+
+* **contracts:** validate the amendment total, keep picker time exact, refresh amendments on realtime signals ([2f857e2](https://github.com/eddimull/TTS-App/commit/2f857e2d72e6d0b1198f37b2ac01fe62ac756ca2))
+* don't download a stale contract when saving edits fails; keyboard-accessible signer rows ([b795cf8](https://github.com/eddimull/TTS-App/commit/b795cf811386ff66d580d1b543b72fff68a6dacf))
+* keep the contact title reachable above the keyboard and the due days field in sync ([33c3f30](https://github.com/eddimull/TTS-App/commit/33c3f30a0b94831333c74cf341aa2d2d1612261b))
+
 ## [1.33.0](https://github.com/eddimull/TTS-App/compare/v1.32.0...v1.33.0) (2026-12-07)
 
 

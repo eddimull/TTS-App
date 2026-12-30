@@ -229,6 +229,80 @@ void main() {
     });
   });
 
+  const severalRehearsals = [
+    {'id': 5, 'date': '2026-11-01', 'time': '19:00'},
+    {'id': 6, 'date': '2026-11-03', 'time': '19:00'},
+    {
+      'date': '2026-11-05',
+      'time': '19:00',
+      'is_virtual': true,
+      'event_key': 'virtual-rehearsal-1-2026-11-05'
+    },
+  ];
+
+  testWidgets('with several rehearsals, adds to the one picked',
+      (tester) async {
+    await withClock(Clock.fixed(now), () async {
+      final repo = await _pump(tester, rehearsals: severalRehearsals);
+      await tester.tap(find.text('Add to rehearsal'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Sun, Nov 1, 7:00 PM'), findsOneWidget);
+      expect(find.text('Thu, Nov 5, 7:00 PM'), findsOneWidget);
+      expect(repo.saved, isEmpty);
+      await tester.tap(find.text('Tue, Nov 3, 7:00 PM'));
+      await tester.pumpAndSettle();
+
+      expect(repo.saved.single.$1, 6);
+      expect(find.text('Added 2 songs to Tue, Nov 3, 7:00 PM'), findsOneWidget);
+    });
+  });
+
+  testWidgets('a later rehearsal not created yet can be picked',
+      (tester) async {
+    await withClock(Clock.fixed(now), () async {
+      final repo = await _pump(tester, rehearsals: severalRehearsals);
+      await tester.tap(find.text('Add to rehearsal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Thu, Nov 5, 7:00 PM'));
+      await tester.pumpAndSettle();
+      expect(repo.resolvedKeys, ['virtual-rehearsal-1-2026-11-05']);
+      expect(repo.saved.single.$1, 99);
+    });
+  });
+
+  testWidgets('cancelling the rehearsal picker adds nothing', (tester) async {
+    await withClock(Clock.fixed(now), () async {
+      final repo = await _pump(tester, rehearsals: severalRehearsals);
+      await tester.tap(find.text('Add to rehearsal'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(repo.saved, isEmpty);
+      expect(repo.resolvedKeys, isEmpty);
+      expect(find.text('Add to rehearsal'), findsOneWidget);
+    });
+  });
+
+  testWidgets('song sheet picks between several rehearsals', (tester) async {
+    await withClock(Clock.fixed(now), () async {
+      final repo = await _pump(tester, rehearsals: severalRehearsals);
+      await tester.tap(find.text('Forever and Ever, Amen'));
+      await tester.pumpAndSettle();
+      expect(find.text('Pick one of the 3 rehearsals before this gig'),
+          findsOneWidget);
+
+      await tester.tap(find.text('Add to rehearsal').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tue, Nov 3, 7:00 PM'));
+      await tester.pumpAndSettle();
+
+      expect(repo.saved.single.$1, 6);
+      // The song sheet stays open and says where it went.
+      expect(find.text('Added to Tue, Nov 3, 7:00 PM'), findsOneWidget);
+    });
+  });
+
   testWidgets('no rehearsal before the gig hides the button', (tester) async {
     await withClock(Clock.fixed(now), () async {
       await _pump(tester, rehearsals: const []);

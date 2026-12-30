@@ -9,7 +9,8 @@ import '../data/rehearsal_prep.dart';
 import '../providers/event_music_provider.dart';
 
 /// Add to rehearsal: writes "Learn for Gig (Nov 7): Song, Song" into the
-/// notes of the next rehearsal before the gig.
+/// notes of a rehearsal before the gig. With several rehearsals before the
+/// gig, the button asks which one; with one, it adds straight to it.
 ///
 /// On the Music page ([single] false) it is a strip naming the rehearsals
 /// before the gig, with the button when there is something to learn. On the
@@ -35,7 +36,17 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
   bool _busy = false;
   String? _status;
 
-  Future<void> _add(RehearsalSummary rehearsal, String label) async {
+  /// Adds to the only rehearsal, or to the one picked from [rehearsals].
+  Future<void> _addTo(List<RehearsalSummary> rehearsals) async {
+    final rehearsal = rehearsals.length == 1
+        ? rehearsals.single
+        : await _pickRehearsal(context, rehearsals);
+    if (rehearsal == null || !mounted) return;
+    await _add(rehearsal);
+  }
+
+  Future<void> _add(RehearsalSummary rehearsal) async {
+    final label = rehearsalLabel(rehearsal);
     setState(() {
       _busy = true;
       _status = null;
@@ -78,6 +89,7 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
 
     final next = list.isEmpty ? null : list.first;
     final label = next == null ? null : rehearsalLabel(next);
+    final count = list.length;
     final canAdd = next != null && widget.titles.isNotEmpty;
     final secondary = TextStyle(fontSize: 13, color: context.secondaryText);
 
@@ -89,7 +101,7 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
             color: widget.single
                 ? CupertinoColors.activeBlue.resolveFrom(context)
                 : null,
-            onPressed: canAdd ? () => _add(next, label!) : null,
+            onPressed: canAdd ? () => _addTo(list) : null,
             child: Text(
               'Add to rehearsal',
               style: TextStyle(
@@ -109,7 +121,9 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
             _status ??
                 (next == null
                     ? 'No rehearsal before this gig'
-                    : 'Adds it to $label · the next rehearsal before this gig'),
+                    : count > 1
+                        ? 'Pick one of the $count rehearsals before this gig'
+                        : 'Adds it to $label · the next rehearsal before this gig'),
             textAlign: TextAlign.center,
             style: secondary,
           ),
@@ -117,7 +131,6 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
       );
     }
 
-    final count = list.length;
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 6, 8),
       decoration: BoxDecoration(
@@ -154,3 +167,26 @@ class _AddToRehearsalActionState extends ConsumerState<AddToRehearsalAction> {
     );
   }
 }
+
+/// Asks which of [rehearsals] to add to. Null when dismissed.
+Future<RehearsalSummary?> _pickRehearsal(
+  BuildContext context,
+  List<RehearsalSummary> rehearsals,
+) =>
+    showCupertinoModalPopup<RehearsalSummary>(
+      context: context,
+      builder: (ctx) => CupertinoActionSheet(
+        title: const Text('Add to which rehearsal?'),
+        actions: [
+          for (final r in rehearsals)
+            CupertinoActionSheetAction(
+              onPressed: () => Navigator.pop(ctx, r),
+              child: Text(rehearsalLabel(r)),
+            ),
+        ],
+        cancelButton: CupertinoActionSheetAction(
+          onPressed: () => Navigator.pop(ctx),
+          child: const Text('Cancel'),
+        ),
+      ),
+    );
